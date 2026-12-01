@@ -101,6 +101,6 @@ Challenge 完成不代表 Design Doc 已 accepted。
 
 ## 7. Optional follow-up
 
-由使用者決定哪些 findings 要回到已確定的需求、spec、計畫流程釐清。若 Design Doc 因來源更新而過期，使用 `design` 的 maintenance mode 同步文件；不要在 documentation 階段決定新的架構。
+由使用者決定哪些 findings 要回到已確定的需求、spec、計畫流程釐清。若 Design Doc 因來源更新而過期，刪檔後用 `design` 重新生成；不要在 documentation 階段決定新的架構。
 
 不要自動呼叫 `review` 或阻塞 implementation。
