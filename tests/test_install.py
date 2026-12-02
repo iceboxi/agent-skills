@@ -112,9 +112,13 @@ class InstallerTests(unittest.TestCase):
             self.assertTrue((alpha / "references/planning.md").is_file())
             self.assertTrue((alpha / "../beta/SKILL.md").is_file())
 
-    def test_packaged_skills_have_valid_names_and_local_references(self):
-        skills = install.validate_skills(Path(install.__file__).resolve().parent / "skills")
-        self.assertGreaterEqual(len(skills), 2)
+    def test_real_checkout_installs_every_local_and_manifest_skill(self):
+        root = Path(install.__file__).resolve().parent
+        skills, _ = install.load_install_skills(root)
+        manifest = json.loads((root / install.MANIFEST_NAME).read_text(encoding="utf-8"))
+        expected = {path.name for path in (root / "skills").iterdir() if path.is_dir()}
+        expected |= {Path(relative).name for relative in manifest["upstream"]["skills"]}
+        self.assertEqual({skill.name for skill in skills}, expected)
 
     def test_load_install_skills_combines_local_and_upstream(self):
         skills, roots = install.load_install_skills(self.skills.parent)

@@ -24,7 +24,7 @@ class WrapperInstallTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        sandbox = Path(temporary.name)
+        sandbox = Path(temporary.name).resolve()
         self.root = sandbox / "repo"
         (self.root / "upstream/mattpocock-skills").mkdir(parents=True)
         (self.root / "upstream/mattpocock-skills/.git").write_text("gitdir: elsewhere\n")
