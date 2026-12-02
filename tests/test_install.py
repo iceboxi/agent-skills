@@ -69,17 +69,24 @@ class InstallerTests(unittest.TestCase):
         )
 
     def actions(self, adopt=False, adopt_instructions=False):
-        return install.plan_install(self.skills, self.home, adopt, adopt_instructions)
+        return install.plan_install_sources(
+            install.validate_skills(self.skills),
+            self.home,
+            adopt,
+            adopt_instructions,
+            managed_skill_roots=[self.skills],
+            repository_root=self.skills.parent,
+        )
 
     def catalog_actions(self):
         skills, roots = install.load_install_skills(self.skills.parent)
-        with patch.object(install, "__file__", str(self.skills.parent / "install.py")):
-            return install.plan_install_sources(
-                skills,
-                self.home,
-                adopt_identical=False,
-                managed_skill_roots=roots,
-            )
+        return install.plan_install_sources(
+            skills,
+            self.home,
+            adopt_identical=False,
+            managed_skill_roots=roots,
+            repository_root=self.skills.parent,
+        )
 
     def catalog_destinations(self):
         return [self.home / root / name for root in ROOTS
@@ -294,7 +301,7 @@ class InstallerTests(unittest.TestCase):
         )
 
         self.assertEqual(stale, [managed])
-        install.remove_stale_managed_skill_links(stale)
+        install.apply_install([], self.home, stale)
         self.assertFalse(managed.is_symlink())
         self.assertTrue(unrelated.is_symlink())
         self.assertTrue(regular.is_dir())
@@ -726,9 +733,9 @@ class InstallerTests(unittest.TestCase):
     def test_plan_only_touches_selected_tools(self):
         skills, roots = install.load_install_skills(self.skills.parent)
         tools = install.select_tools("claude", self.home)
-        with patch.object(install, "__file__", str(self.skills.parent / "install.py")):
-            actions = install.plan_install_sources(
-                skills, self.home, adopt_identical=False, managed_skill_roots=roots, tools=tools)
+        actions = install.plan_install_sources(
+            skills, self.home, adopt_identical=False, managed_skill_roots=roots, tools=tools,
+            repository_root=self.skills.parent)
         destinations = {a.destination for a in actions}
         self.assertIn(self.home / ".claude/skills/alpha", destinations)
         self.assertIn(self.home / ".claude/CLAUDE.md", destinations)

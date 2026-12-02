@@ -339,8 +339,9 @@ def plan_install_sources(
     adopt_instructions: bool = False,
     managed_skill_roots: list[Path] | None = None,
     tools: list[Tool] | None = None,
+    *,
+    repository_root: Path,
 ) -> list[Action]:
-    repository_root = Path(__file__).resolve().parent
     common = repository_root / "instructions/common.md"
     if common.is_symlink() or not common.is_file() or not common.read_text(encoding="utf-8").strip():
         raise InstallError(f"Missing, empty, or symlinked common instructions: {common}")
@@ -359,35 +360,6 @@ def plan_install_sources(
                 )
             )
     for target in instruction_targets:
-        actions.append(plan_action(common, home / target, adopt_identical, adopt_instructions))
-    return actions
-
-
-def plan_install(
-    skills_root: Path,
-    home: Path,
-    adopt_identical: bool,
-    adopt_instructions: bool = False,
-) -> list[Action]:
-    """Backwards-compatible local-only planner used by tests and migrations."""
-    skills = validate_skills(skills_root)
-    repository_root = skills_root.parent
-    common = repository_root / "instructions/common.md"
-    if common.is_symlink() or not common.is_file() or not common.read_text(encoding="utf-8").strip():
-        raise InstallError(f"Missing, empty, or symlinked common instructions: {common}")
-
-    actions = []
-    for target_root in TARGET_ROOTS:
-        for skill in skills:
-            actions.append(
-                plan_action(
-                    skill,
-                    home / target_root / skill.name,
-                    adopt_identical,
-                    managed_skill_roots=[skills_root],
-                )
-            )
-    for target in INSTRUCTION_TARGETS:
         actions.append(plan_action(common, home / target, adopt_identical, adopt_instructions))
     return actions
 
@@ -506,11 +478,6 @@ def find_stale_managed_skill_links(
     return sorted(stale)
 
 
-def remove_stale_managed_skill_links(paths: list[Path]) -> None:
-    for path in paths:
-        path.unlink()
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--home", type=Path, default=Path.home(), help="Install for this home directory.")
@@ -560,6 +527,7 @@ def main() -> int:
             args.adopt_instructions,
             managed_skill_roots=managed_roots,
             tools=tools,
+            repository_root=repository_root,
         )
         current_skill_names = {skill.name for skill in skills}
         stale_links = find_stale_managed_skill_links(home, managed_roots, current_skill_names)
