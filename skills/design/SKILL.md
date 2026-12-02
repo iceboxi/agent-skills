@@ -47,7 +47,7 @@ disable-model-invocation: true
 4. **多份候選或同計畫多版本**：先列出每份的計畫名稱 / 路徑、spec 路徑、work-items 所在位置、內容用途與完整性。若多版本可辨識，簡述可證實的版本差異；**等待使用者選擇**，不得僅依檔案時間、名稱或目錄排序默認最新，也不得先生成文件。
 5. **找不到完整對應來源**：指出已找到的內容及欠缺的 spec、work items 或關聯證據。不能把不同計畫的 spec 與 tickets 拼成一組，不能臆測遺失的工作項目；只有能確認唯一計畫但部分資訊缺漏時，才依下方 `UNRESOLVED` 原則決定哪些內容可以忠實整理。
 6. **輸出位置**：使用者指定 `design.md` 路徑時照做；否則沿用專案既有 Design Doc convention，若無則預設為選定計畫根目錄的 `design.md`（例如 `.scratch/<plan>/design.md`）。
-7. **既有 `design.md`：clean room 重新生成**。舊檔內容一律不進 context：不開啟、不比對、不沿用。使用者未明確要求重新生成時，先詢問是否刪除重來。確認後用 shell `rm` 刪除舊檔，再寫新檔；不用需要先讀取舊檔的覆寫工具，因為讀取會把舊內容帶進 context。
+7. **既有 `design.md`：clean room 重新生成**。舊檔內容一律不進 context：不開啟、不比對、不沿用。使用者未明確要求重新生成時，先詢問是否移走舊檔重來。確認後先用 shell `mv` 把舊檔移到 repository 外（例如 `$TMPDIR` 或垃圾桶），回報移到的路徑，再寫新檔。不用 `rm`：計畫目錄常不在版控內（例如 `.scratch/`），刪除後沒有副本，新檔寫到一半中斷也無法還原。不留在計畫目錄：之後搜尋計畫目錄時，舊內容會進 context。不用需要先讀取舊檔的覆寫工具，因為讀取會把舊內容帶進 context。
 8. 來源清單、候選比較與選擇問題只出現在對話 / 工作過程；**成品 Design Doc 不揭露票務 / tracker metadata**，仍必須能單獨閱讀。
 
 開始前收集足夠的來源：
@@ -84,7 +84,7 @@ Source priority：明確已確認的使用者決策與目前有效的 spec / ADR
 
 ## 4. Fixed Design Doc structure
 
-使用以下順序與 heading；按規模調整各節長度，但不要把重要 technical detail 換成空泛摘要。標題下一行列作者、狀態、日期。
+使用以下順序與 heading；按規模調整各節長度，但不要把重要 technical detail 換成空泛摘要。標題下一行只列生成日期。
 
 1. **Executive Summary**：Why、目標、預期成果、Current → Target 摘要、總 effort（若有根據）、主要風險。
 2. **Requirements & Scope**：requirements、non-goals、compatibility constraints、關鍵決策（選定方案與 why）。
@@ -96,9 +96,9 @@ Source priority：明確已確認的使用者決策與目前有效的 spec / ADR
 8. **Estimates & Risks**：phase effort 與總計（只使用有根據的估算）、assumptions、high risks、re-estimation / stop conditions。
 9. **Verification & Acceptance**：existing vs planned unit / integration / device verification、behavior invariants、observable acceptance criteria。
 
-文件是 **snapshot**：只寫來源目前的最終狀態，每項決策寫選定方案與 why；已解決的來源衝突只寫結果。被否決的選項與討論過程屬於 ADR，版本號、修訂紀錄與前版差異屬於版控，兩者都不寫進文件。
+文件是 **snapshot**：只寫來源目前的最終狀態，每項決策寫選定方案與 why；why 可以寫是哪個現況限制讓既有或顯而易見的做法行不通。已解決的來源衝突只寫結果。被否決的選項清單與討論過程屬於 ADR，版本號、修訂紀錄與前版差異屬於版控，兩者都不寫進文件。
 
-文件不能出現 ticket / issue IDs、追蹤標題、狀態與來源對照表；也不要寫「詳見 spec / tickets 才能理解」的內容。必要的決策、規格與步驟應直接完整寫在本文件。若關鍵資料尚未確立，應直接在相關章節具體標示未決，而不是推定其存在。
+文件不能出現 ticket / issue IDs、追蹤標題、ticket 狀態與來源對照表；也不要寫「詳見 spec / tickets 才能理解」的內容。必要的決策、規格與步驟應直接完整寫在本文件。若關鍵資料尚未確立，應直接在相關章節具體標示未決，而不是推定其存在。
 
 ## 5. Architecture and diagrams
 
@@ -154,8 +154,8 @@ Estimate 以來源中有根據的數字、區間、assumptions 計算與呈現�
 
 ## 10. Completion audit
 
-- [ ] 來源已明確選定且來自同一計畫；多候選 / 多版本未擅自挑選；既有 `design.md` 經確認才刪除，且內容未被讀取。
-- [ ] 文件只有最終狀態：沒有被否決的選項、討論過程、版本號、修訂紀錄或前版差異。
+- [ ] 來源已明確選定且來自同一計畫；多候選 / 多版本未擅自挑選；既有 `design.md` 經確認才移到 repository 外並回報路徑，且內容未被讀取。
+- [ ] 文件只有最終狀態：沒有被否決的選項清單、討論過程、版本號、修訂紀錄或前版差異。
 - [ ] 不讀取其他文件也能理解 Why、Current、Target、重要 interface、runtime、phase、工時與驗證。
 - [ ] 沒有 ticket / issue metadata、ticket mapping 或依賴 tracker 才看懂的內容。
 - [ ] Current facts 有 repository evidence，Target 與 planned validation 未被說成已完成。

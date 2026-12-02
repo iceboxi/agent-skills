@@ -81,7 +81,7 @@ grill-with-docs / decisions
 
 `cleanup` 也僅在使用者明確呼叫 `$cleanup` 時執行。它先檢查 `.scratch` 工作單位的完成狀態、依賴及值得長期保存的知識，再提出 dry-run 刪除清單；未經確認不會刪除。已完成的 Spec / Tickets / Design 工作版本不預設封存。ADR 等長期文件保留在專案的正式文件位置，Wiki 不屬於此流程。
 
-Repository current-state inspection 不再是獨立 skill；各 workflow 直接依需要讀 code/tests。Design Doc 沒有 maintenance mode：來源變動後刪檔，用 `design` clean room 重新生成；小幅修正直接編輯文件。
+Repository current-state inspection 不再是獨立 skill；各 workflow 直接依需要讀 code/tests。Design Doc 沒有 maintenance mode：來源變動後用 `design` clean room 重新生成；小幅修正直接編輯文件。
 
 `prototype`、`tdd`、`wayfinder` 直接使用 upstream 版本；Apple/legacy/architecture-specific 差異由 `instructions/common.md` 補充，不維護 local fork。
 

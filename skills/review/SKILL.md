@@ -107,6 +107,6 @@ Notes: <n>
 
 ## 6. Optional follow-up
 
-由使用者決定是否依 verdict 回到 requirement / spec / planning authority 修正技術決策。若僅是獨立 Design Doc 的呈現或同步問題，直接修正文件，或刪檔後用 `design` 重新生成。
+由使用者決定是否依 verdict 回到 requirement / spec / planning authority 修正技術決策。若僅是獨立 Design Doc 的呈現或同步問題，直接修正文件，或用 `design` 重新生成。
 
 Review 不自動觸發 `to-spec`、`to-tickets` 或 `challenge`；它不是 engineering implementation 的強制 gate。
