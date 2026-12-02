@@ -34,11 +34,12 @@ Our local skills
 
 Lightweight overlay
 └─ instructions/common.md
-   ├─ optional standalone Design Doc after spec / work planning
-   ├─ optional phased spec / per-phase delivery
-   ├─ native Apple-platform prototype rule
-   ├─ behavior-preserving characterization
-   └─ device/runtime validation boundary
+   ├─ Engineering Rules / UI Rules
+   ├─ Workflow Overlay
+   ├─ Phased Delivery Overlay
+   ├─ Prototype / Verification Overlay
+   ├─ Temp Artifact Overlay
+   └─ Code Navigation
 ~~~
 
 原則：**沒有新的 authority / artifact，就不要 fork upstream skill。** 平台差異、handoff 差異與 verification nuance 優先寫成短 overlay；只有 upstream 無法表達的正式流程才保留 local skill。
@@ -71,15 +72,13 @@ grill-with-docs / decisions
 
 小型 single-context 工作可照 upstream 跳過不必要的 ticket 拆分。使用者要求把 spec 拆成多個 phase 時，依 `instructions/common.md` 的 Phased Delivery Overlay：spec 定義每個 phase 的範圍與 exit check，tickets 歸屬到 phase，`implement-spec` 一次落地一個 phase，`design` 直接沿用 spec 的 phases。
 
-`design` 從已確立的需求、spec、工作規劃與相關 repository evidence，**只做 extraction / organization / visualization**，將 Current / Target architecture、protocol/function、state ownership、runtime、migration phases、工時與驗證整理成自足的固定格式 Design Doc；不重新做 architecture decisions。
-
-**Design Doc 不露出 ticket ID、標題、狀態、tracker URL 或 ticket-to-phase mapping。** 詳細工作項目可彙整成工程 phase，但文件必須能獨立閱讀，不能要求讀者回到 tracker 或 spec 才看得懂。Implementation 仍依 spec 和確認過的工作規劃；實作發現新證據可適度調整，必要時才同步文件。
+`design` 把已確立的決策、spec 與工作拆分整理成可獨立閱讀、不露出 ticket 的固定格式 Design Doc，只整理不重新設計；規則見 `skills/design/SKILL.md`。Implementation 仍依 spec 和確認過的工作規劃。
 
 `report` 僅在使用者明確呼叫 `$report` 時執行：把討論完的結果依要求做成 HTML 報告。樣式與檢視模式由 `skills/report/templates/` 裡選定的範本決定，內容只放這次要求需要的。新增範本只要放進一個 HTML 檔，開頭註解寫明版型、模式與驗證方式。
 
 `challenge` 和 `review` 僅在使用者主動呼叫時執行；不自動串接，也不是 implementation 必經的 acceptance gate。
 
-`cleanup` 也僅在使用者明確呼叫 `$cleanup` 時執行。它先檢查 `.scratch` 工作單位的完成狀態、依賴及值得長期保存的知識，再提出 dry-run 刪除清單；未經確認不會刪除。已完成的 Spec / Tickets / Design 工作版本不預設封存。ADR 等長期文件保留在專案的正式文件位置，Wiki 不屬於此流程。
+`cleanup` 也僅在使用者明確呼叫 `$cleanup` 時執行：檢查 `.scratch` 工作單位後提出 dry-run 清單，每項刪除或搬移都要另外確認。
 
 Repository current-state inspection 不再是獨立 skill；各 workflow 直接依需要讀 code/tests。Design Doc 沒有 maintenance mode：來源變動後用 `design` clean room 重新生成；小幅修正直接編輯文件。
 
@@ -105,30 +104,7 @@ GitHub、GitLab、local files 可以依專案分別設定；不同 repository �
 
 ## Temp artifact overrides
 
-Matt upstream 的 artifact ownership 原則上不改，只修三個容易找不到輸出的位置：
-
-~~~text
-handoff
-→ 有 repo context：
-  <repo-root>/.scratch/artifacts/handoff/
-→ 沒有 repo context：保留 upstream OS temp
-
-improve-codebase-architecture
-→ 可以照 upstream 在 $TMPDIR render
-→ 有 repo context 時，final HTML promotion 到：
-  <repo-root>/.scratch/artifacts/architecture/
-
-research
-→ 優先沿用 project 既有 research-note convention
-→ 沒有 convention 才 fallback：
-  <repo-root>/.scratch/artifacts/research/
-~~~
-
-其他 Matt artifacts 不搬家：
-
-- `to-spec` / `to-tickets` / `wayfinder`：維持 configured tracker。
-- prototype source：維持 upstream prototype / throwaway-branch 規則。
-- Glossary、ADR、`docs/agents/*`、accepted Design Doc 等 canonical docs：維持 project 原本位置。
+Matt upstream 的 artifact 位置原則上不改，只把 `handoff`、`improve-codebase-architecture`、`research` 三種容易找不到的輸出導到 `<repo-root>/.scratch/artifacts/<kind>/`（沒有 repo context 時維持 upstream 行為）；完整規則見 `instructions/common.md` 的 Temp Artifact Overlay。Local `report` 輸出到 `.scratch/artifacts/report/`；`design` 沒有專案 convention 時寫在選定計畫的根目錄（常見是 `.scratch/<plan>/`）。
 
 `.scratch/artifacts/*` 視為 non-canonical working state，不自動修改 tracked `.gitignore`、也不預設 commit。
 
@@ -192,11 +168,11 @@ Installer 使用 symlink，不複製 skill files：
 ~/.gemini/GEMINI.md           # Antigravity global rules
 ~~~
 
-`install` 會先跑 tests，再 reconcile，最後 verify。從舊版升級時，同一 repo 管理的 symlink 可自動 retarget；已移除的 managed skill link 會被清理。舊版的 `~/.codex/skills/<name>` 與 `~/.cursor/skills/<name>` 若為本 repository 管理的 symlink，也會在 migration 中清理，即使該 skill 名稱仍存在。第三方 symlink、一般檔案及目錄不會刪除。
+`install` 會先跑 tests，再 reconcile，並用同一組 `--home` / `--tools` 驗證剛套用的連結。從舊版升級時，同一 repo 管理的 symlink 可自動 retarget；已移除的 managed skill link 會被清理。舊路徑 `~/.codex/skills`、`~/.cursor/skills`、`~/.gemini/antigravity-cli/skills` 列為 retired root：其中指向本 repo 的 symlink 會在 `install` / `update` 時清理（即使該 skill 名稱仍在 manifest），`verify` 只報告殘留。第三方 symlink、一般檔案及目錄不會刪除；遇到非本 repo 管理的同名項目會停止安裝。
 
 **安裝路徑取捨：** 預設 Codex 與本機 Cursor 共用 `~/.agents/skills`，Claude Code 使用 `~/.claude/skills`，Antigravity 使用 `~/.gemini/config/skills`。Cursor 可能會同時掃描 `~/.claude/skills`；是否去重取決於 CLI 版本，這個策略不保證 Cursor 完全不會重複發現。另外，Cursor Cloud Agents 的個人 Skills 同步可能需要 `~/.cursor/skills`；本預設不涵蓋此情境。遷移前使用 `./agent-skills install --dry-run` 檢查清理計畫。
 
-Antigravity 使用相同的 `SKILL.md` catalog 與 symlink 管理，統一安裝到 `~/.gemini/config/skills`；全域 instructions 則 symlink 到 `~/.gemini/GEMINI.md`（Antigravity 的全域 rules 檔）。舊版錯誤路徑 `~/.gemini/antigravity-cli/skills` 列為 retired root：`install` / `update` 會移除指向本 repo local/upstream skills 的舊 symlink（即使名稱仍在現行 manifest），但**不會**刪除該目錄、一般檔案或第三方 symlink。`verify` 只報告殘留連結，不會自動清理。先用 `./agent-skills install --dry-run` 檢查清理清單；遇到非本 repo 管理的同名項目會停止安裝。
+Antigravity 使用相同的 `SKILL.md` catalog 與 symlink 管理，安裝到 `~/.gemini/config/skills`；全域 instructions symlink 到 `~/.gemini/GEMINI.md`（Antigravity 的全域 rules 檔）。
 
 想只看 installation plan：
 
@@ -329,8 +305,8 @@ Matt 的 `setup-matt-pocock-skills` 也會被安裝。它目前支援 GitHub、G
 Upstream generic engineering discipline
     → mattpocock/skills submodule
 
-Our architecture workflow
-    → local design / challenge / review
+Our local skills (Design Doc / critique / cleanup / report)
+    → skills/
 
 Herdr control instructions
     → installed herdr binary (`herdr --skill`); skills/herdr is only a pointer
