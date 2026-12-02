@@ -123,9 +123,10 @@ case "$command" in
     run_tests
     echo
     echo "==> Installing environment"
+    # No verify_environment here: it would re-run with default --home/--tools.
+    # install.py verifies the links it applied with the options given.
     "$PYTHON" "$ROOT/install.py" "$@"
     if ! has_arg "--dry-run" "$@"; then
-      verify_environment
       echo
       echo "Environment installed and healthy."
     fi
