@@ -1,16 +1,16 @@
 ---
 name: review
-description: On explicit user request, independently assess whether an existing technical design or implementation spec is defensible enough to become an accepted baseline. Verify material claims against authoritative requirements and repository evidence, report only acceptance-relevant findings, and return ACCEPT, ACCEPT WITH NON-BLOCKING NOTES, REVISE, or BLOCKED. Do not redesign or perform exploratory multi-role critique.
+description: Independently assess whether an existing design or implementation spec can become an accepted baseline; returns ACCEPT, ACCEPT WITH NON-BLOCKING NOTES, REVISE or BLOCKED.
 disable-model-invocation: true
 ---
 
 # Independent Technical Review
 
-`review` 是使用者**手動呼叫**的選用技術審查，不是主流程的必經 acceptance gate。它回答：
+`review` 回答：
 
 > 這份既有 proposal 在目前 requirements 與可取得 evidence 下，是否足以成為 downstream implementation baseline？
 
-它不是 `challenge`：challenge 追求更多盲點；review 追求低噪音、可證實、會影響 acceptance 的 findings。
+它追求低噪音、可證實、會影響 acceptance 的 findings；要多角度找盲點用 `challenge`。
 
 ## 1. Independence
 
@@ -72,9 +72,10 @@ Finding 必須包含：
 
 只報真正影響 acceptance 或值得 downstream 明確追蹤的事項。
 
-- 缺少 human decision → 不替 human 決定；回 `grilling` / `grill-with-docs`。
+- 缺少 human decision → 交給 human，回 `grill-with-docs`。
 - 需要新 target architecture → 回 `grill-with-docs` / `to-spec` 補決策；`design` 只在決策確定後同步文件。
 - spec 只是漏寫或寫錯已確認的決策 → 直接修正 spec，或回 `to-spec`。
+- Design Doc 只是呈現或同步問題 → 直接修正文件，或用 `design` 重新生成。
 - 只是探索性 concern、沒有 evidence → 不升格成 blocker；必要時標 NOTE 或交 `challenge`。
 - naming / private helper /一般 implementation taste 不影響 architecture contract 時，不列 blocker。
 
@@ -109,10 +110,4 @@ Notes: <n>
 
 - **Acceptance basis**
 - **Reopen conditions**
-- **Next step**
-
-## 6. Optional follow-up
-
-由使用者決定是否依 verdict 回到 requirement / spec / planning authority 修正技術決策。若僅是獨立 Design Doc 的呈現或同步問題，直接修正文件，或用 `design` 重新生成。
-
-Review 不自動觸發 `to-spec`、`to-tickets` 或 `challenge`；它不是 engineering implementation 的強制 gate。
+- **Next step**：是否依 verdict 回到 requirement / spec / planning 修正，由使用者決定。

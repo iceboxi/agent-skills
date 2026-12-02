@@ -1,30 +1,18 @@
 ---
 name: challenge
-description: Adversarially strengthen an existing technical design or Design Doc with multiple independent reviewer perspectives. Use only when the user explicitly requests adversarial critique of a design, spec, or Design Doc; this is optional and never an automatic gate. Produces a consolidated challenge set, not an acceptance verdict.
+description: Stress-test an existing design, spec or Design Doc from several independent perspectives; returns a consolidated challenge set, not a verdict.
 disable-model-invocation: true
 ---
 
 # Design Challenge
 
-這是**使用者主動呼叫**的選用 critique，不是主流程的預設階段。
+用多個彼此獨立的角度檢查既有 Design Doc / spec / technical proposal，目標是**找盲點並強化設計**；輸出是 challenge set，acceptance verdict 屬於 `review`。
 
-用多個彼此獨立的角度檢查既有 Design Doc / spec / technical proposal，目標是 **找盲點並強化設計**，不是判定 ACCEPT / REJECT。
+這是高-recall critique pass：可以提出值得調查的 hypothesis，但要和已證實的 finding 分開，speculative concern 不寫成 repository fact。
 
-這是一個高-recall critique pass：可以提出值得調查的 hypothesis，但必須和已證實 finding 分開。不要把 speculative concern 寫成 repository fact。
+## 1. Choose perspectives
 
-## 1. Inputs
-
-至少需要：
-
-- review subject：Design Doc / technical proposal；
-- confirmed goals、scope、constraints、accepted decisions；
-- relevant repository access，讓 factual challenge 可以自行查證。
-
-文件作者的完整 reasoning history 不是必要輸入。Reviewer 應優先看 artifact、authoritative decisions 與 primary repository evidence。
-
-## 2. Choose perspectives
-
-依 scope 選 3–6 個真正不同的角色，不固定湊數。常用 perspectives：
+依 scope 選 3–6 個真正不同、在這份 design 有實際 failure mode 的角色，不湊數。常用 perspectives：
 
 - **Architecture / ownership**：state、workflow、policy owner，dependency direction，module depth / locality；
 - **Interface / seam**：consumer surface、protocol placement、adapter necessity、cross-language contract；
@@ -33,74 +21,60 @@ disable-model-invocation: true
 - **Verification**：characterization、regression seam、independent oracle、device-only evidence；
 - **Simplicity / extensibility**：speculative abstraction、middle-man layers、shotgun surgery、representative change locality。
 
-只選和本次 design 有實際 failure mode 的 perspectives。
+## 2. Independence
 
-## 3. Independence
-
-優先把每個 perspective 交給不同的 fresh agent / subagent，並行執行。每個 challenger 都以 fresh context window 啟動，不要 fork 目前對話：fork 會繼承作者的 reasoning，失去獨立性。
+每個 perspective 交給不同的 fresh agent / subagent 並行執行，以 fresh context window 啟動。Fork 目前對話會繼承作者的 reasoning，失去獨立性。
 
 每個 challenger 只拿：
 
-- Design Doc / proposal；
-- confirmed requirements / decisions；
-- repository 與 project instructions；
+- review subject（Design Doc / proposal）；
+- confirmed goals、scope、constraints、accepted decisions；
+- repository 與 project instructions，讓 factual challenge 能自行查證；
 - 自己的 perspective brief。
 
-不要把其他 challenger findings 先餵給它，也不要把作者未寫進 artifact 的辯護 reasoning 當 baseline。
+其他 challenger 的 findings、作者沒寫進 artifact 的辯護 reasoning，都不給。
 
-如果 harness 無法建立獨立 agent，改做明確分隔的 sequential perspective passes，並在輸出標示 independence 降級；不要假裝是 multi-agent result。
+harness 無法建立獨立 agent 時，改做明確分隔的 sequential perspective passes，並在輸出標示 independence 已降級。
 
-## 4. Challenger contract
+## 3. Challenger contract
 
 每個 challenger：
 
 1. 先查 facts，再 challenge。
-2. 需要 module/interface vocabulary 時使用 `codebase-design`。
-3. repository 外 technical fact 用 `research`；paper reasoning 無法回答的 runtime/UI/integration question 指向 `prototype`。
-4. 不替 human 做 product / engineering trade-off decision。
-5. 不需要給 acceptance verdict。
+2. 需要 module / interface vocabulary 時使用 `codebase-design`；repository 外的 technical fact 用 `research`；paper reasoning 回答不了的 runtime / UI / integration question 指向 `prototype`。
+3. Product / engineering trade-off 留給 human 決定。
 
-每個 finding 用：
+每個 finding 寫：
 
 - **Perspective**
 - **Challenge**
 - **Type**：`EVIDENCE GAP | DESIGN GAP | HUMAN DECISION | VALIDATION GAP | HYPOTHESIS`
-- **Evidence**：repository `file:line` / accepted requirement / doc section；hypothesis 可明確寫尚無 evidence
+- **Evidence**：repository `file:line` / accepted requirement / doc section；hypothesis 可寫明尚無 evidence
 - **Impact**
 - **Question / next investigation**
 
-可以提出 alternative shape 來暴露 trade-off，但不要把它偷偷升格成 accepted replacement design。
+可以提出 alternative shape 來暴露 trade-off，並標明它是待評估的選項，不是 accepted replacement design。
 
-## 5. Synthesis
+## 4. Synthesis
 
 所有 perspective 完成後才合併：
 
-- 去除只是換句話說的重複 finding；
+- 去除換句話說的重複 finding；
 - 保留不同角色對同一處的不同 failure mode；
-- 明確標出彼此衝突的 challenger assumptions；
-- 將結果分成：
+- 標出彼此衝突的 challenger assumptions；
+- 分成：
   - **Document correction**：不需要新 decision；
-  - **Design gap**：需要回 `grill-with-docs` / `to-spec` 補技術決策；
-  - **Human decision gap**：需要 live `grilling` / `grill-me`；
+  - **Design gap**：回 `grill-with-docs` / `to-spec` 補技術決策；
+  - **Human decision gap**：交給 human，用 `grill-with-docs` 問；challenger 不代答；
   - **Validation gap**：需要 research / prototype / characterization。
 
-Human decision gap 必須真的交給 human。不要讓 challenger agent 自己模擬使用者回答。
+## 5. Output
 
-## 6. Output
-
-先給 3–8 個最高價值 challenges，再給完整 consolidated set。不要用 severity / ACCEPT verdict；那是 `review` 的 authority。
-
-最後列：
+先給 3–8 個最高價值的 challenges（依價值排序，不標 severity），再給完整 consolidated set，最後列：
 
 - **Decisions to grill**
 - **Design revisions suggested**
 - **Validation work suggested**
-- **What survived challenge**：重要但未被任何 perspective 推翻的核心 decisions
+- **What survived challenge**：重要、且沒有被任何 perspective 推翻的核心 decisions
 
-Challenge 完成不代表 Design Doc 已 accepted。
-
-## 7. Optional follow-up
-
-由使用者決定哪些 findings 要回到已確定的需求、spec、計畫流程釐清。若 Design Doc 因來源更新而過期，用 `design` 重新生成；不要在 documentation 階段決定新的架構。
-
-不要自動呼叫 `review` 或阻塞 implementation。
+哪些 findings 要處理由使用者決定。
