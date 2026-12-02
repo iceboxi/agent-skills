@@ -53,7 +53,8 @@ Independent reviewer 的必要 context 只有：
 
 Subject 是 implementation spec 時，另外確認：
 
-- 架構相關陳述都能追溯到已確認決策、ADR / wayfinder 結論、prototype evidence 或 repository 現況；
+- 架構相關陳述都能追溯到已確認決策、ADR / wayfinder 結論、prototype evidence 或 repository 現況；post-spec 的 Design Doc 是說明，不算來源；
+- 已確認的 negative requirements、non-goals 與 compatibility constraints 都還在；
 - implementation 範例沒有被升格成必要架構，未定的建議沒有被寫成已確認決策；
 - acceptance criteria 與 migration / compatibility 成功條件可觀察，並寫明哪些實作發現必須 reopen 決策；
 - planned validation 沒有被寫成已完成的 evidence。

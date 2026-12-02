@@ -70,7 +70,7 @@ grill-with-docs / decisions
                 implement / implement-spec → code-review
 ~~~
 
-小型 single-context 工作可照 upstream 跳過不必要的 ticket 拆分。使用者要求把 spec 拆成多個 phase 時，依 `instructions/common.md` 的 Phased Delivery Overlay：spec 定義每個 phase 的範圍與 exit check，tickets 歸屬到 phase，`implement-spec` 一次落地一個 phase，`design` 直接沿用 spec 的 phases。
+小型 single-context 工作可照 upstream 跳過不必要的 ticket 拆分。使用者要求把 spec 拆成多個 phase 時，依 `instructions/common.md` 的 Phased Delivery Overlay：spec 定義每個 phase 的範圍與 exit check，tickets 歸屬到 phase，`implement-spec` 一次落地一個 phase。`design` 則依自己的 skill 規則直接沿用 spec 的 phases。
 
 `design` 把已確立的決策、spec 與工作拆分整理成可獨立閱讀、不露出 ticket 的固定格式 Design Doc，只整理不重新設計；規則見 `skills/design/SKILL.md`。Implementation 仍依 spec 和確認過的工作規劃。
 
@@ -98,13 +98,14 @@ Side paths:
 - PR/MR reviewer summary → pr
 - human-only provisioning / credentials / dashboard → wizard
 - knowledge only another person has → to-questionnaire
+- coding-session retrospective → retro
 
 GitHub、GitLab、local files 可以依專案分別設定；不同 repository 的 tracker / credentials / workflow 不混用。
 
 
 ## Temp artifact overrides
 
-Matt upstream 的 artifact 位置原則上不改，只把 `handoff`、`improve-codebase-architecture`、`research` 三種容易找不到的輸出導到 `<repo-root>/.scratch/artifacts/<kind>/`（沒有 repo context 時維持 upstream 行為）；完整規則見 `instructions/common.md` 的 Temp Artifact Overlay。Local `report` 輸出到 `.scratch/artifacts/report/`；`design` 沒有專案 convention 時寫在選定計畫的根目錄（常見是 `.scratch/<plan>/`）。
+Matt upstream 的 artifact 位置原則上不改，只把三種容易找不到的輸出導到 `<repo-root>/.scratch/artifacts/` 底下：`handoff/`、`architecture/`（`improve-codebase-architecture` 的報告）、`research/`（專案沒有既有 research-note convention 時）；完整規則見 `instructions/common.md` 的 Temp Artifact Overlay。Local `report` 輸出到 `.scratch/artifacts/report/`；`design` 沒有專案 convention 時寫在選定計畫的根目錄（常見是 `.scratch/<plan>/`）。
 
 `.scratch/artifacts/*` 視為 non-canonical working state，不自動修改 tracked `.gitignore`、也不預設 commit。
 

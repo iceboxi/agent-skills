@@ -33,7 +33,7 @@ disable-model-invocation: true
 這一步是選 input，不是新的 requirements interview：
 
 1. **使用者指定來源**（plan directory、spec / tickets path、計畫名稱）：定位那組來源，核對 spec、工作拆分與決策屬於同一計畫；來源明確且足夠就直接製作。
-2. **未指定來源**：依目前 repository 既有的 tracker / layout convention 尋找；使用者提到 `.scratch` 或沒有更明確 convention 時，掃描目前 repository 的 `.scratch/` 中可辨識的 spec + work items。搜尋範圍限於目前 repository。
+2. **未指定來源**：依目前 repository 既有的 tracker / layout convention 尋找；使用者提到 `.scratch` 或沒有更明確 convention 時，掃描目前 repository 的 `.scratch/` 中可辨識的 spec + work items。搜尋範圍限於目前 repository。既有 `design.md` 不是來源，掃描時不開啟（見第 7 點）。
 3. **只有一份完整候選**：回覆時簡述選定的 plan root、spec 與 work-items 來源，接著直接產出。
 4. **多份候選，或同一計畫有多個版本**：列出每份的計畫名稱 / 路徑、spec 路徑、work-items 位置、用途與完整性，簡述可證實的版本差異，然後**等使用者選擇**。檔案時間、名稱或目錄排序不足以判定哪份是現行版本。
 5. **找不到完整來源**：指出已找到的內容與欠缺的 spec、work items 或關聯證據。不同計畫的 spec 與 tickets 不能拼成一組；只有能確認唯一計畫但部分缺漏時，才依 §1 的 `UNRESOLVED` 規則整理。
@@ -119,7 +119,7 @@ Source priority：明確已確認的使用者決策與目前有效的 spec / ADR
 - [ ] 只有最終狀態：沒有被否決的選項清單、討論過程、版本號、修訂紀錄或前版差異。
 - [ ] Current facts 有 repository evidence；Target 與 planned validation 沒有寫成已完成。
 - [ ] 每個箭頭、contract、phase、estimate 都能回到來源；缺漏與衝突已具體標成 `UNRESOLVED`。
-- [ ] 重大 state / workflow / policy owner 與 protocol 的 consumer、implementer、placement 都畫在圖上，不只出現在表格。
+- [ ] 重大 state / workflow / policy owner 與 protocol 的 consumer、implementer、placement 都畫在圖上，不只出現在表格；適用的 runtime before / after 與 migration transition 也有圖。
 - [ ] Code sketch、圖與 prose 使用同一組名稱；sketch 沒有新增未決的 public API、owner、ordering 或 error semantic。
 - [ ] Phase 與 effort 忠實濃縮既有規劃，沒有新依賴或虛構工時；estimate 有單位。
 - [ ] Verification 標明 existing / planned 與 unit / integration / device 層次。

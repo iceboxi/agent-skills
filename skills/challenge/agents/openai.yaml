@@ -1,6 +1,6 @@
 interface:
   display_name: "Design Challenge"
-  short_description: "Stress-test a Design Doc from multiple independent roles"
+  short_description: "Stress-test a design, spec or Design Doc from multiple independent roles"
   default_prompt: "使用 $challenge 從多個獨立角度挑戰這份既有的 design、spec 或 Design Doc。"
 policy:
   allow_implicit_invocation: false

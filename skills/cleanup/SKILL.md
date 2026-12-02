@@ -11,7 +11,7 @@ A manual maintenance pass over `.scratch/` that ends at a dry-run report. `$clea
 ## 1. Scope
 
 - Work only within the current repository's `.scratch/`, or a narrower user-given path inside it. Resolve real paths and symlinks, and stay inside that scope.
-- Take tracker status from the project's `docs/agents/issue-tracker.md` when present; without it, tracker status is unknown (Git remotes and `.scratch/` layout do not settle it). Inspect GitHub/GitLab or local tracker state with existing tracker operations, assuming no Matt-specific internal APIs, filenames, skill names or ticket schemas.
+- Take the configured tracker from the project's `docs/agents/issue-tracker.md` when present; without it, the tracker is unknown (Git remotes and `.scratch/` layout do not settle it). Inspect GitHub/GitLab or local tracker state with existing tracker operations, assuming no Matt-specific internal APIs, filenames, skill names or ticket schemas.
 - Read project instructions, current Spec/Map/Tickets/Design, code/tests and dependency references as needed.
 - Out of scope: Wiki, branches/worktrees, OS temp, `.gitignore`, upstream skills, and edits to Specs or other working documents.
 
@@ -41,9 +41,9 @@ Then choose one disposition, at file or meaningful-subgroup granularity:
 - **DELETE CANDIDATE**: finished, obsolete, recoverable, reproducible or low-value, with no active dependency or retention duty. Non-reproducible data qualifies once the dry-run states its loss.
 - **BLOCKED / UNKNOWN**: a decision, verification requirement, owner or destination is unresolved. Name the exact missing fact instead of defaulting the file to KEEP ACTIVE.
 
-Release artifacts: an old signed IPA, per-file hash manifest, dirty-worktree patch or full build log becomes disposable once that release is no longer supported, investigated, needed for rollback/forensics or under a retention rule, and a later release plus a tracker summary cover it. Treat dSYMs separately: keep them while crashes from a still-relevant shipped version need symbolicating, unless Xcode archives or symbol storage already hold them. A successful upload alone does not prove crash or recovery artifacts are disposable.
+Release artifacts: an old signed IPA, per-file hash manifest, dirty-worktree patch or full build log is not worth keeping by default, even when unique. Keep it only while that exact release is still supported, investigated, needed for rollback/forensics or under a retention rule; a later release plus an adequate tracker summary often settles this. Treat dSYMs separately: keep them while crashes from a still-relevant shipped version need symbolicating, unless Xcode archives or symbol storage already hold them. A successful upload alone does not prove crash or recovery artifacts are disposable.
 
-Durable knowledge goes to the project's canonical docs, usually `docs/adr/` or an existing convention, never `.scratch/`. This skill neither creates nor deletes ADRs.
+Durable knowledge goes to the project's canonical docs, usually `docs/adr/` or an existing convention, never `.scratch/`. This skill never deletes ADRs or other canonical documents; writing one is a maintained-document write that needs approval in §6.
 
 ## 4. Preservation proposals
 
