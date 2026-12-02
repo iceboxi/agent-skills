@@ -21,7 +21,7 @@ Independent reviewer 的必要 context 只有：
 - review subject；
 - confirmed requirements / decisions / invariants；
 - relevant repository / tests / project instructions；
-- prior accepted baseline（review implementation spec 時）。
+- 前次 review 的 acceptance basis 與 reopen conditions（若有）。
 
 不要把作者未寫入 artifact 的 hidden reasoning、辯護過程或其他 challenger 結論當成 acceptance evidence。
 
@@ -38,8 +38,6 @@ Independent reviewer 的必要 context 只有：
 
 已有清楚 subject 時直接開始，不做形式上的重新確認。
 
-Implementation spec 使用 [spec-fidelity.md](spec-fidelity.md) branch；其餘 technical design 使用本流程。
-
 ## 3. Verify material claims
 
 只查會影響 verdict 的 claims。Repository current facts 以 code/tests 為準。
@@ -52,6 +50,13 @@ Implementation spec 使用 [spec-fidelity.md](spec-fidelity.md) branch；其餘 
 - representative runtime / failure / lifecycle behavior；
 - migration / compatibility assumptions；
 - verification strategy 是否能觀察 promised behavior。
+
+Subject 是 implementation spec 時，另外確認：
+
+- 架構相關陳述都能追溯到已確認決策、ADR / wayfinder 結論、prototype evidence 或 repository 現況；
+- implementation 範例沒有被升格成必要架構，未定的建議沒有被寫成已確認決策；
+- acceptance criteria 與 migration / compatibility 成功條件可觀察，並寫明哪些實作發現必須 reopen 決策；
+- planned validation 沒有被寫成已完成的 evidence。
 
 需要 module/interface judgement 時使用 upstream `codebase-design` vocabulary。不要把整個 repository 重新探索一遍。
 
@@ -69,6 +74,7 @@ Finding 必須包含：
 
 - 缺少 human decision → 不替 human 決定；回 `grilling` / `grill-with-docs`。
 - 需要新 target architecture → 回 `grill-with-docs` / `to-spec` 補決策；`design` 只在決策確定後同步文件。
+- spec 只是漏寫或寫錯已確認的決策 → 直接修正 spec，或回 `to-spec`。
 - 只是探索性 concern、沒有 evidence → 不升格成 blocker；必要時標 NOTE 或交 `challenge`。
 - naming / private helper /一般 implementation taste 不影響 architecture contract 時，不列 blocker。
 
