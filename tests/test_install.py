@@ -307,6 +307,28 @@ class InstallerTests(unittest.TestCase):
         self.assertTrue(regular.is_dir())
         self.assertEqual((regular / "keep.txt").read_text(), "keep")
 
+    def test_symlinked_retired_root_is_not_followed_into_a_live_root(self):
+        live = self.home / ".agents/skills"
+        live.mkdir(parents=True)
+        (live / "alpha").symlink_to(self.skills / "alpha", target_is_directory=True)
+        retired = self.home / ".codex/skills"
+        retired.parent.mkdir(parents=True)
+        retired.symlink_to(live, target_is_directory=True)
+
+        stale = install.find_stale_managed_skill_links(self.home, self.skills, {"alpha", "beta"})
+
+        self.assertEqual(stale, [])
+
+    def test_stale_removal_that_breaks_a_planned_link_rolls_back(self):
+        actions = self.actions()
+        install.apply_install(actions, self.home)
+        planned = self.home / ".claude/skills/alpha"
+
+        with self.assertRaises(install.InstallError):
+            install.apply_install(self.actions(), self.home, [planned])
+
+        self.assertEqual(planned.resolve(), self.skills / "alpha")
+
     def test_managed_skill_source_move_is_retargeted(self):
         destination = self.home / ".claude/skills/alpha"
         destination.parent.mkdir(parents=True, exist_ok=True)

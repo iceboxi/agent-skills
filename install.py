@@ -425,6 +425,9 @@ def apply_install(actions: list[Action], home: Path, stale_links: list[Path] | N
                 raise InstallError(f"Stale link changed during migration: {path}")
             path.unlink()
             removed_links.append((path, target))
+        # Again after stale removal: a stale path can alias a planned link, and the wrapper
+        # no longer re-verifies after install.
+        verify_install(actions)
     except BaseException as error:
         rollback_errors = []
         for path, target in reversed(removed_links):
@@ -464,6 +467,10 @@ def find_stale_managed_skill_links(
     for target_root in MANAGED_ROOTS:
         installed_root = home / target_root
         if not installed_root.is_dir():
+            continue
+        # A retired root symlinked to a live root (e.g. ~/.codex/skills -> ~/.agents/skills)
+        # would make every live link look stale; the alias is the user's, so skip it.
+        if target_root in RETIRED_ROOTS and installed_root.is_symlink():
             continue
         for destination in installed_root.iterdir():
             if not destination.is_symlink():
