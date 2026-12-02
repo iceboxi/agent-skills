@@ -1,95 +1,75 @@
 ---
 name: cleanup
-description: On explicit user request, inspect the current repository's .scratch working state, preserve unfinished work and durable knowledge, and propose a safe cleanup plan before any deletion.
+description: Inspect the current repository's .scratch working state and propose a dry-run cleanup plan that preserves unfinished work and durable knowledge.
 disable-model-invocation: true
 ---
 
 # Cleanup Working Artifacts
 
-Run only when the user explicitly invokes `$cleanup`. This is a manual maintenance operation, never a post-implement hook or an automatic gate. Default to inspection and a dry-run report; never delete merely because this skill was invoked.
+A manual maintenance pass over `.scratch/` that ends at a dry-run report. `$cleanup` itself approves nothing: the only side effects are the deletions, transfers and writes the user approves item by item in §6.
 
-## Scope and ownership
+## 1. Scope
 
-- Work only within the current repository's `.scratch/` directory, or a narrower user-provided path inside it. Resolve real paths and symlinks; never follow links outside the allowed scope or operate on another repository.
-- Read the project's `docs/agents/issue-tracker.md` if present. Its actual configured tracker is authoritative; do not infer tracker choice solely from Git remotes or `.scratch/` existence. If missing, treat tracker status as unknown.
-- Read relevant project instructions, current Spec/Map/Tickets/Design, code/tests, and dependency references as needed. Use existing tracker operations to inspect GitHub/GitLab or local state; do not implement or assume Matt-specific internal APIs, filenames, skill names or ticket schemas.
-- Do not modify GitHub/GitLab issues or comments, upload attachments, or write maintained documentation without separate explicit approval of the destination and content. Never manage Wiki, delete branches/worktrees, scan OS temp, change `.gitignore`, or modify upstream skills.
+- Work only within the current repository's `.scratch/`, or a narrower user-given path inside it. Resolve real paths and symlinks, and stay inside that scope.
+- Take tracker status from the project's `docs/agents/issue-tracker.md` when present; without it, tracker status is unknown (Git remotes and `.scratch/` layout do not settle it). Inspect GitHub/GitLab or local tracker state with existing tracker operations, assuming no Matt-specific internal APIs, filenames, skill names or ticket schemas.
+- Read project instructions, current Spec/Map/Tickets/Design, code/tests and dependency references as needed.
+- Out of scope: Wiki, branches/worktrees, OS temp, `.gitignore`, upstream skills, and edits to Specs or other working documents.
 
-## Incidental filesystem metadata
+## 2. Classify by work unit
 
-Ignore Finder-generated `.DS_Store` files inside `.scratch/` **by default**, provided they are untracked and ignored: do not hash them, classify them as work artifacts, include them in deletion proposals or actionable file counts, or treat them as cleanup blockers. Finder can rewrite or recreate these files at any time, so repeatedly chasing them does not improve cleanup. At most, note their excluded count separately; leave them untouched.
+Identify related Spec, Tickets, Design, research notes, handoff and other artifacts. Files under `.scratch/` may belong to different work items: check whether sibling or other active efforts reference each item, and inspect artifacts inside each directory rather than assuming the whole directory shares one retention need.
 
-This narrow exception applies only to files whose exact basename is `.DS_Store`. Do not generalize it to other hidden files, tracked files, or unrecognized OS/tool artifacts. If the user *explicitly* wants particular `.DS_Store` files deleted, enumerate their exact paths and obtain normal deletion approval. At execution, verify each remains an untracked, ignored, regular (not symlink) file within the permitted scope. Content or SHA256 changes **alone** are not material for these approved, disposable metadata files; do not demand reapproval for hash churn, but stop on path, type, scope, tracking, or authorization changes.
+- **Completed**: all in-scope deliverables are implemented, required verification and acceptance are evidenced, and no open requirements or active dependencies remain. Candidate: the entire related working directory, including local Spec, Map, Tickets and Design, regardless of tracker type. A closed ticket alone is insufficient.
+- **In progress**: keep the latest effective Spec, Tickets, Map, Design and the inputs needed to continue, including completed ticket records of the still-active unit. Obsolete outputs can be deletion candidates.
+- **Superseded**: keep the currently effective version; older drafts are candidates once significant rationale is retained elsewhere and no remaining work depends on them. Where authority is unclear, names and timestamps do not pick the effective version.
+- **Unknown**: the whole unit stays out of the deletion proposal; report which evidence is missing.
 
-## Classify by work unit
+Remote-backed work: read the relevant issues/PRs/MRs for status and dependencies. Local-only work: use the effective local tracker records. Tracker choice changes evidence discovery, not retention policy.
 
-Identify related Spec, Tickets, Design, research notes, handoff, and other artifacts. Do not assume all files under `.scratch/` belong to the same work item. Check whether sibling or other active efforts reference each item. Inspect artifacts within each directory rather than assuming a whole directory shares one retention need.
+## 3. Decide what each artifact is worth
 
-- **Completed**: all in-scope deliverables are implemented, required verification and acceptance are evidenced, there are no open requirements or active dependencies. Candidate: the *entire related working directory*, including local Spec, Map, Tickets and Design, regardless of tracker type. A closed ticket alone is insufficient.
-- **In progress**: preserve the latest effective Spec, Tickets, Map, Design and inputs needed to continue; do not prune completed ticket records from a still-active work unit. Keep only those local inputs necessary for active or imminent work. Obsolete outputs can be deletion candidates; historical evidence not needed locally should be considered for preservation elsewhere.
-- **Superseded**: keep the currently effective working version; older drafts are candidates after confirming significant rationale has been retained and no remaining work depends on them. Avoid silently choosing a latest version from names or timestamps where authority is unclear.
-- **Unknown**: do not propose the whole unit for deletion. Report which evidence is missing.
+Decide value before location. For each artifact or meaningful group:
 
-For remote-backed work, read the relevant issues/PRs/MRs to establish status and dependencies. For local-only work, use the effective local tracker records. Both use the same cleanup policy; tracker choice changes evidence discovery, not retention policy.
+1. Name a **specific future consumer or obligation**: an open investigation, rollback or reproducibility need, crash symbolication, audit/regulatory/contractual retention, or a durable decision or constraint not already captured in code, tests, ADRs or maintained docs. "Might be useful someday" does not count.
+2. Check whether **trusted sources already cover it** (Git history, tests, ADRs, issue/PR outcome summaries, Xcode archives, distribution records, established backups). Keep only the smallest missing subset.
+3. Apply **proportionality**: keep it only if it materially helps a likely future task, enough to justify storage, disclosure and upkeep. Uniqueness, irreproducibility, size, a convenient destination, and earlier retention labels (`RETAINED.md`, a prepared ZIP, an approved destination) are evidence to re-check against current issues, code, tests and release state, never a reason on their own.
 
-## Retention value gate
+Then choose one disposition, at file or meaningful-subgroup granularity:
 
-**Decide whether the artifact merits preservation before deciding where to store it.** Historical uniqueness, irreproducibility, size, or the existence of a convenient GitHub destination do not by themselves justify retention. For each artifact or meaningful group:
+- **KEEP ACTIVE**: active or imminent work needs direct local access. Name the ticket, verification gate or consumer and a revisit condition, and keep only the files it needs.
+- **PRESERVE ELSEWHERE**: passed the value check but is not needed locally; see §4.
+- **DELETE CANDIDATE**: finished, obsolete, recoverable, reproducible or low-value, with no active dependency or retention duty. Non-reproducible data qualifies once the dry-run states its loss.
+- **BLOCKED / UNKNOWN**: a decision, verification requirement, owner or destination is unresolved. Name the exact missing fact instead of defaulting the file to KEEP ACTIVE.
 
-1. Identify a **specific future consumer or obligation**: an open investigation, reproducibility or rollback need, crash symbolication, regulatory/audit requirement, contractual retention rule, or durable decision not already captured in code/tests/docs. Distinguish a demonstrated requirement from hypothetical "might be useful someday."
-2. Check whether **existing trusted sources are sufficient** (Git history, tests, ADRs, issue/PR outcome summaries, Xcode archives, app distribution records, established backups). Retain the smallest useful subset only if something important is missing.
-3. Apply **proportionality**: does retaining this evidence materially help a likely future task, enough to justify ongoing storage, disclosure, retrieval, and maintenance cost? If not, classify it as a delete candidate, even if the file cannot be reconstructed. Note any irreversible loss in the dry-run and require explicit deletion approval.
+Release artifacts: an old signed IPA, per-file hash manifest, dirty-worktree patch or full build log becomes disposable once that release is no longer supported, investigated, needed for rollback/forensics or under a retention rule, and a later release plus a tracker summary cover it. Treat dSYMs separately: keep them while crashes from a still-relevant shipped version need symbolicating, unless Xcode archives or symbol storage already hold them. A successful upload alone does not prove crash or recovery artifacts are disposable.
 
-Do not manufacture an archive requirement merely because a file is unique. Preserve authentic evidence when a real requirement exists; when the evidence is not needed, recommend deletion rather than transfer. If future need, ownership, or mandated retention is genuinely unclear, mark it `BLOCKED / UNKNOWN` and name the decision needed instead of guessing.
+Durable knowledge goes to the project's canonical docs, usually `docs/adr/` or an existing convention, never `.scratch/`. This skill neither creates nor deletes ADRs.
 
-## Locality and disposition
+## 4. Preservation proposals
 
-Only after the retention value gate, decide whether valuable data must remain in `.scratch/`. Historical value alone is not sufficient. Independently assess (a) whether the data still merits retention and (b) whether active or imminent work needs direct local access. For each artifact, choose:
+Each PRESERVE ELSEWHERE proposal states:
 
-- **KEEP ACTIVE**: active or imminent work needs direct local access; identify the specific ticket, verification gate, or consumer, and preferably the files it needs rather than retaining an entire directory by association.
-- **PRESERVE ELSEWHERE**: evidence that passed the retention value gate is not needed locally. Identify a concrete existing destination (for example, a relevant issue comment or attachment, PR, release artifact store, or project documentation convention), what to save, and how to verify retrieval. This is a **proposal**, not an automatic upload. Keep the source until preservation is verified, then reclassify the local copy as a delete candidate if no active dependency remains. A preservation proposal is not a final retention state.
-- **DELETE CANDIDATE**: finished, obsolete, recoverable, reproducible, or low-value data with no active dependency or demonstrated retention obligation. Non-reproducible data may qualify when its loss has been explicitly evaluated and disclosed.
-- **BLOCKED / UNKNOWN**: a decision, verification requirement, ownership, or destination is unresolved. State the exact missing fact; do not silently default every historical file to KEEP ACTIVE.
+- **Source**: exact local files, with checksum/size when useful.
+- **Destination**: a specific existing Issue/PR/Release/artifact location or documentation path; no invented archive.
+- **Minimum content**: the decision, evidence or recovery asset actually needed, not the whole old work directory.
+- **Verification**: how to retrieve and check it, including integrity or version linkage for unique binaries and patches.
+- **Local dependency**: named active work that still needs the local copy, or `none`.
+- **Exit condition**: once preservation is verified and dependencies resolve, the local source becomes a DELETE CANDIDATE.
 
-Classify mixed-content directories at file or meaningful subgroup granularity. Do not retain all release artifacts, all baseline measurements, or all files listed in an earlier retention manifest merely because one item is valuable. Revalidate previous `RETAINED.md`-style decisions against current issues, code, tests, and release state; prior retention labels are evidence, not permanent protection.
+Re-run the §3 value check before proposing a transfer. When no concrete need survives, withdraw the proposal and recommend deletion instead. While information awaits promotion, local deletion stays blocked until the approved save is verified.
 
-For release-related artifacts, distinguish current operational needs from hypothetical reconstruction. An old signed IPA, per-file source hash manifest, dirty-worktree patch, or full build log is **not automatically worth preserving**, even when unique or impossible to reproduce. Check whether that exact release is still supported, investigated, needed for rollback/forensics, or subject to an explicit retention rule; a later release and adequate tracker summary may make those files disposable. Treat dSYM separately when needed to symbolicate crashes from a still-relevant shipped version; check existing Xcode archives and symbol storage before proposing deletion. Keep only the evidence necessary for an actual need; never equate "upload succeeded" with proof that required crash or recovery artifacts are disposable. Prefer existing project retention arrangements rather than creating new archive machinery.
+## 5. Finder metadata
 
-## Converge preservation proposals
+Untracked, ignored files named exactly `.DS_Store` are not work artifacts: Finder rewrites them at will. Leave them out of hashing, classification, deletion proposals, counts and blockers; at most note how many were excluded. Every other hidden or tool file gets normal treatment.
 
-A cleanup session should produce an actionable path to closure, not indefinitely repeat `PRESERVE ELSEWHERE`. For each preservation proposal, report:
+If the user explicitly wants specific `.DS_Store` files deleted, list their exact paths for normal approval. At execution, confirm each is still an untracked, ignored, regular (non-symlink) file in scope. Content or hash changes alone need no reapproval for these files; path, type, scope, tracking or authorization changes do.
 
-- **Source**: exact local files (and relevant checksum/size when useful).
-- **Destination**: specific existing Issue/PR/Release/artifact location or repository documentation path; no invented generic archive.
-- **Minimum content**: preserve the decision, evidence, or recovery asset actually needed, not necessarily the entire old work directory.
-- **Verification**: how to retrieve and check the preserved content, including integrity or version linkage for unique binaries and patches when applicable.
-- **Local dependency**: named active work still requiring direct local access, or `none`.
-- **Exit condition**: once preservation is verified and dependencies are resolved, reclassify the local source as `DELETE CANDIDATE`.
+## 6. Dry-run, approval and execution
 
-Before proposing a transfer, apply the retention value gate again: a prepared ZIP, manifest, previously labeled preservation proposal, or already-approved *destination* does not itself establish the content's value. If no concrete future need or retention duty survives, withdraw the preservation proposal and recommend direct deletion (with explicit approval), even for unique historical artifacts. If sufficient trusted records already exist, avoid duplicating them remotely. If an active issue still needs the local data, classify only the necessary files as `KEEP ACTIVE`, with a concrete revisit condition (for example, the relevant verification gate closing).
-
-After the initial dry-run, invite **separate, explicit approval** of any proposed remote upload, issue/comment change, or maintained-document write, specifying the exact targets and content. Only an approved transfer can be performed; verify its existence and integrity before proposing removal of local originals. Deletion needs its own explicit approval of exact local paths even if preservation was approved. A single user-invoked cleanup workflow may progress through these approval checkpoints without requiring a newly invoked skill, but it never runs autonomously or treats approval of one operation as approval of another.
-
-If transfer tooling or permissions are unavailable, report the precise manual action needed and leave affected local files intact. Do not invent an upload result or promise a later background cleanup.
-
-## Knowledge preservation check
-
-Before proposing deletion, check whether it would remove:
-1. decisions or constraints that remain valid but are not evident from current code, tests, ADRs or maintained documentation;
-2. evidence that would be difficult to recreate and matters for future development or an open issue;
-3. material referenced by unfinished or shared work.
-
-Preserve only durable, useful knowledge supported by an actual future use or obligation, not whole outdated Specs or full release evidence packages by default. Recommend an existing project documentation destination, usually `docs/adr/` for lasting architectural decisions, or an existing project convention. ADRs and other canonical documents must not be stored under `.scratch/` or deleted by this skill. GitHub Wiki management and automatic archival are out of scope.
-
-When information needs promotion, mark local deletion **blocked** until the separately authorized save and its verification are complete. Never silently rewrite the Spec, create ADRs, post attachments, or copy files to a remote system as a cleanup side effect.
-
-## Safety and execution
-
-1. Inspect `git status` and `git check-ignore` / `git ls-files` for candidates; ignored and untracked files may be irrecoverable. Never assume Git can restore them.
-2. Report exact path, work-unit status, proposed action, rationale, evidence, dependencies, and whether each candidate is tracked, ignored or untracked. Distinguish **KEEP ACTIVE**, **PRESERVE ELSEWHERE**, **DELETE CANDIDATE**, and **BLOCKED / UNKNOWN**. For preservation proposals, specify target and verification needed before deleting the local copy. Prefer a whole completed work unit only when every included file has been checked; do not sweep unrelated artifacts.
-3. **Stop at dry-run**. Ask for explicit approval of the exact enumerated deletion targets. `$cleanup` alone is not approval. Do not delete wildcard-expanded or newly created paths that were not approved.
-4. After approval, recheck paths, contents, tracker completion, active dependencies, working-tree changes and preservation blockers. If anything material changed, stop and issue a revised plan for approval. The only content-hash exception is for explicitly approved `.DS_Store` deletion under the narrow safeguards above.
-5. Delete only approved files within the permitted scope; never use an unchecked recursive wipe. Do not remove tracked files with pending user modifications unless those exact modifications and their loss were explicitly disclosed and approved.
-6. Verify the remaining paths and report deleted, retained, skipped and failed items. Do not claim cleanup succeeded without checking.
-
-Never delete the `.scratch/` root automatically. If no safe candidates exist, report that and make no changes.
+1. Check `git status`, `git check-ignore` and `git ls-files` for each candidate: ignored and untracked files may be unrecoverable.
+2. Report each item's exact path, work-unit status, disposition, rationale, evidence, dependencies and tracked/ignored/untracked state, plus the §4 fields for preservation proposals. Propose a whole completed work unit only when every file in it was checked.
+3. **Stop at the dry-run.** Ask for separate explicit approval of (a) each upload, issue/comment change or maintained-document write, with exact targets and content, and (b) the exact local paths to delete. Approval of one operation is not approval of another, and wildcard-expanded or newly created paths are not approved. One invocation may move through these checkpoints, never autonomously.
+4. Perform an approved transfer, then verify its existence and integrity before proposing removal of the originals. Without the tooling or permission, report the exact manual step, leave the files intact, and promise no later background cleanup.
+5. Before deleting, recheck paths, contents, tracker completion, active dependencies, working-tree changes and preservation blockers. If anything material changed, stop and issue a revised plan; the §5 `.DS_Store` hash rule is the only exception.
+6. Delete only approved files inside scope, one path at a time rather than an unchecked recursive wipe. A tracked file with pending modifications needs that loss disclosed and approved.
+7. Verify what remains and report deleted, retained, skipped and failed items. Leave the `.scratch/` root in place. With no safe candidates, report that and change nothing.
