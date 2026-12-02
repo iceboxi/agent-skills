@@ -1,0 +1,1095 @@
+<!doctype html>
+<!--
+slides：投影片報告範本，用於簡報或傳閱。10 個投影片版型，加上書面報告可用的元素。
+- 模式：投影片、總覽、書面報告三種都保留，用控制列切換；網址加 #report 直接開書面報告，加 #n 開第 n 張投影片（從 1 起算）。書面報告依主題另外寫成段落文章，不複製投影片短句。
+- 每張投影片前的註解寫了版型名稱與適合放什麼。內容放不進現有版型時，用既有的 CSS 變數與元件（pill、卡片、表格）組合。
+- 頁碼（pg-num 與下方頁數）由 JS 依投影片順序自動算，增刪投影片不用改。
+- 封面漸層很亮，上面的文字用深色。
+- 圖一律手寫 inline SVG（claude.ai artifacts 不 render Mermaid）。同一張圖放在投影片和書面報告時，兩份的 marker id 要不同，否則其中一個模式的箭頭會消失。
+- 循序圖格線：泳道 x = 90／340／620／890，第一列 y = 82，每列 +28，方框後多 +10，兩行方框前後各多 12；箭頭文字放在線上方 y − 8。
+- 驗證：用 headless Chrome 截圖。逐頁截投影片時用 #n 開，書面報告用 #report 開。在 #report 下列印應為 A4 直式；投影片模式列印是橫式、一頁一張。
+-->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>〔報告標題〕</title>
+<style>
+:root {
+  --desk: #e9eef5;
+  --slide: #ffffff;
+  --surface: #f5f7fb;
+  --fg: #0f172a;
+  --muted: #475569;
+  --line: #dbe3ee;
+  --brand: #1a56f0;
+  --brand-soft: #eaf0ff;
+  --brand-dark: #1039a8;
+  --ok: #0e8057;
+  --ok-soft: #e3f6ee;
+  --warn: #c2610c;
+  --warn-soft: #fef2e4;
+  --err: #cc332b;
+  --err-soft: #fdebe9;
+  --purple: #6441c4;
+  --purple-soft: #f0ebfe;
+  --font: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", -apple-system, system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--desk);
+  color: var(--fg);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Deck Container (Presentation Mode) */
+body.mode-present {
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: 1fr auto;
+}
+.stage {
+  display: grid;
+  place-items: center;
+  padding: 20px 28px 10px;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.slide {
+  display: none;
+  width: min(100%, 1240px, calc((100vh - 88px) * 16 / 9));
+  aspect-ratio: 16 / 9;
+  background: var(--slide);
+  border-radius: 20px;
+  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.12), 0 2px 8px rgba(15, 23, 42, 0.05);
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  padding: 40px 52px 34px;
+  position: relative;
+  overflow: hidden;
+  grid-template-rows: auto 1fr;
+  gap: 24px;
+}
+.slide.active { display: grid; }
+
+/* Overview / Scroll Mode */
+body.mode-overview {
+  overflow-y: auto;
+  display: block;
+}
+body.mode-overview .stage {
+  display: grid;
+  gap: 28px;
+  padding: 28px 24px 90px;
+  height: auto;
+}
+body.mode-overview .slide {
+  display: grid;
+  width: min(100%, 1160px);
+}
+body.mode-overview .controls,
+body.mode-report .controls {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  width: max-content; max-width: calc(100vw - 24px);
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+  padding: 8px 16px;
+}
+
+/* Report Mode */
+body.mode-report { overflow-y: auto; display: block; }
+body.mode-report .stage, body.mode-report .slide-nav { display: none; }
+.doc { display: none; }
+body.mode-report .doc { display: block; }
+.doc {
+  max-width: 960px; margin: 32px auto 110px;
+  background: var(--slide); border-radius: 20px;
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.12), 0 2px 8px rgba(15, 23, 42, 0.05);
+  padding: 56px 68px 64px;
+  font-size: 16px; line-height: 1.8;
+}
+.doc-head { border-bottom: 1px solid var(--line); padding-bottom: 26px; margin-bottom: 28px; }
+.doc-eyebrow { font-size: 13px; font-weight: 700; letter-spacing: .08em; color: var(--brand); }
+.doc h1 { font-size: clamp(28px, 3.4vw, 38px); margin: 8px 0 10px; }
+.doc-lead { font-size: 18px; color: var(--muted); margin: 0; }
+.doc h2 { font-size: 23px; margin: 44px 0 12px; }
+.doc h3 { font-size: 18.5px; margin: 28px 0 10px; }
+.doc h4 { font-size: 16.5px; margin: 26px 0 10px; }
+.doc p { margin: 0 0 14px; }
+.doc ul, .doc ol { margin: 0 0 16px; padding-left: 1.4em; }
+.doc li { margin: 6px 0; }
+.doc-summary {
+  background: var(--brand-soft); border: 1.5px solid #b6ccfe;
+  border-radius: 14px; padding: 20px 26px 8px;
+}
+.doc-summary h2 { margin-top: 0; }
+.doc table {
+  width: 100%; border-collapse: separate; border-spacing: 0;
+  border: 1.5px solid var(--line); border-radius: 12px; overflow: hidden;
+  font-size: 15px; line-height: 1.6; margin: 10px 0 18px;
+}
+.doc th {
+  background: var(--surface); color: var(--muted); text-align: left;
+  font-size: 13.5px; padding: 10px 14px; border-bottom: 1.5px solid var(--line);
+}
+.doc td { padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.doc tr:last-child td { border-bottom: 0; }
+.doc td:first-child { font-weight: 700; white-space: nowrap; }
+.doc tr.pick td { background: var(--brand-soft); }
+.doc figure {
+  margin: 14px -52px 16px; padding: 14px 16px 12px;
+  border: 1.5px solid var(--line); border-radius: 14px;
+}
+.doc figure svg { width: 100%; height: auto; display: block; }
+.doc figcaption { margin-top: 10px; font-size: 14px; color: var(--muted); line-height: 1.6; }
+
+.slide-nav { display: flex; align-items: center; gap: 14px; }
+.modes {
+  display: flex; gap: 2px; padding: 3px;
+  border: 1px solid var(--line); border-radius: 999px; background: #fff;
+}
+.mode-btn {
+  border: 0; background: transparent; color: var(--muted);
+  font-family: var(--font); font-size: 13.5px; font-weight: 600;
+  padding: 5px 13px; border-radius: 999px; cursor: pointer;
+  white-space: nowrap;
+}
+.mode-btn:hover { color: var(--brand-dark); }
+.mode-btn.active { background: var(--brand); color: #fff; }
+
+/* Controls Bar */
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 10px 20px 16px;
+  user-select: none;
+  z-index: 20;
+}
+.ctrl-btn {
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .15s, border-color .15s;
+}
+.ctrl-btn:hover { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-dark); }
+.ctrl-btn:disabled { opacity: .4; cursor: default; }
+.dots { display: flex; gap: 7px; align-items: center; }
+.dot-btn {
+  width: 9px; height: 9px; border-radius: 999px; border: 0; padding: 0;
+  background: #c5d0df; cursor: pointer; transition: all .2s;
+}
+.dot-btn.active { width: 26px; background: var(--brand); }
+.counter { font-size: 13px; font-weight: 700; color: var(--muted); min-width: 46px; text-align: center; }
+
+/* Slide Typography */
+.s-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.s-kicker {
+  font-size: 13px; font-weight: 700; letter-spacing: .08em;
+  color: var(--brand); text-transform: uppercase; margin-bottom: 4px;
+}
+h1 { margin: 0; font-size: clamp(32px, 3.8vw, 52px); line-height: 1.18; letter-spacing: -.02em; }
+h2 { margin: 0; font-size: clamp(24px, 2.5vw, 34px); line-height: 1.25; letter-spacing: -.01em; }
+h3 { margin: 0; font-size: clamp(16px, 1.45vw, 20px); line-height: 1.3; }
+.pg-num { font-size: 13px; font-weight: 700; color: #94a3b8; white-space: nowrap; }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 13px; font-weight: 700; padding: 4px 12px; border-radius: 999px; width: fit-content;
+}
+.p-brand { background: var(--brand-soft); color: var(--brand-dark); }
+.p-ok { background: var(--ok-soft); color: var(--ok); }
+.p-warn { background: var(--warn-soft); color: var(--warn); }
+.p-err { background: var(--err-soft); color: var(--err); }
+.p-purple { background: var(--purple-soft); color: var(--purple); }
+.p-muted { background: var(--surface); color: var(--muted); }
+
+/* Cover */
+.slide-cover {
+  background: linear-gradient(135deg, #BEF74E 0%, #26EE2C 50%, #40FDCB 100%);
+  color: #0b2a14;
+  grid-template-rows: auto 1fr auto;
+  padding: 46px 58px 42px;
+}
+.cover-eyebrow {
+  font-size: 14px; font-weight: 600; letter-spacing: .08em;
+  color: rgba(11, 42, 20, .72);
+}
+.cover-main { display: grid; align-content: center; gap: 18px; }
+.cover-sub { font-size: clamp(18px, 1.8vw, 24px); color: rgba(11, 42, 20, .82); margin: 0; font-weight: 400; }
+.cover-tags { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+.cover-tag {
+  background: rgba(255, 255, 255, .38);
+  border: 1px solid rgba(11, 42, 20, .14);
+  padding: 10px 20px;
+  border-radius: 12px;
+  font-size: clamp(15px, 1.3vw, 18px);
+  font-weight: 700;
+}
+.cover-foot {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 13.5px; color: rgba(11, 42, 20, .66);
+  border-top: 1px solid rgba(11, 42, 20, .16);
+  padding-top: 16px;
+}
+
+/* Section divider */
+.slide.slide-section { grid-template-rows: 1fr; padding-left: 96px; }
+.slide-section::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 16px;
+  background: linear-gradient(180deg, #BEF74E 0%, #26EE2C 50%, #40FDCB 100%);
+}
+.slide-section .pg-num { position: absolute; top: 44px; right: 52px; }
+.sec-main { display: grid; align-content: center; gap: 14px; }
+.sec-no { font-size: clamp(56px, 7vw, 96px); font-weight: 800; line-height: 1; letter-spacing: -.03em; color: var(--brand); }
+.sec-main h2 { font-size: clamp(30px, 3.2vw, 44px); }
+.sec-sub { margin: 0; font-size: clamp(16px, 1.5vw, 20px); color: var(--muted); }
+
+/* Text list */
+.text-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; align-content: center; }
+.text-list li {
+  background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--brand);
+  border-radius: 12px; padding: 14px 20px;
+  font-size: clamp(16px, 1.5vw, 20px); line-height: 1.5;
+}
+.text-list li b { margin-right: 8px; }
+
+/* Before / After */
+.split-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; height: 100%; }
+.panel {
+  border-radius: 16px;
+  padding: 24px 28px;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 18px;
+}
+.panel-old { background: var(--surface); border: 1.5px solid var(--line); }
+.panel-new { background: var(--brand-soft); border: 1.5px solid #b6ccfe; }
+.big-list {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; gap: 14px; align-content: center;
+}
+.big-list li {
+  display: grid; grid-template-columns: 32px 1fr; gap: 12px; align-items: center;
+  background: rgba(255, 255, 255, .82);
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-size: clamp(15px, 1.35vw, 18px);
+  font-weight: 600;
+}
+.panel-old .big-list li { color: var(--muted); }
+.ic-circle {
+  width: 28px; height: 28px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 14px; font-weight: 800;
+}
+.ic-x { background: var(--err-soft); color: var(--err); }
+.ic-v { background: var(--ok-soft); color: var(--ok); }
+
+/* Journey Flowchart */
+.journey-wrap { display: grid; grid-template-rows: 1fr auto; gap: 22px; height: 100%; align-items: center; }
+.steps-4 {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; align-items: stretch;
+}
+.step-card {
+  position: relative;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  padding: 22px 18px;
+  display: grid; gap: 10px; align-content: start;
+}
+.step-card.focus { background: var(--brand-soft); border-color: var(--brand); }
+.step-card.done { background: var(--ok-soft); border-color: var(--ok); }
+.step-no {
+  width: 32px; height: 32px; border-radius: 50%;
+  background: #fff; border: 2px solid var(--line);
+  display: grid; place-items: center; font-weight: 800; font-size: 15px;
+}
+.step-card.focus .step-no { background: var(--brand); border-color: var(--brand); color: #fff; }
+.step-card.done .step-no { background: var(--ok); border-color: var(--ok); color: #fff; }
+.step-card strong { font-size: clamp(17px, 1.5vw, 20px); }
+.step-card p { margin: 0; font-size: clamp(13.5px, 1.15vw, 15.5px); color: var(--muted); line-height: 1.5; }
+.step-card::after {
+  content: "→"; position: absolute; right: -16px; top: 50%; transform: translateY(-50%);
+  font-size: 18px; font-weight: 800; color: #94a3b8; z-index: 2;
+}
+.step-card:last-child::after { content: none; }
+
+.branch-bar {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;
+}
+.b-box {
+  border: 1.5px dashed #b8c5d9; border-radius: 12px;
+  padding: 13px 16px; background: #fafcff;
+  display: flex; align-items: center; gap: 10px;
+  font-size: clamp(13px, 1.1vw, 15px);
+}
+.b-box b { color: var(--fg); white-space: nowrap; }
+.b-box span { color: var(--muted); }
+
+/* Advantages */
+.adv-wrap { display: grid; grid-template-rows: 1fr auto; gap: 16px; height: 100%; min-height: 0; }
+.grid-2x2 {
+  display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
+  gap: 16px; min-height: 0;
+}
+.safe-card {
+  background: var(--surface); border: 1.5px solid var(--line);
+  border-radius: 16px; padding: 18px 22px;
+  display: grid; gap: 8px; align-content: center;
+}
+.safe-card h3 { font-size: clamp(17px, 1.5vw, 21px); }
+.safe-card p { margin: 0; font-size: clamp(13.5px, 1.15vw, 15.5px); color: var(--muted); line-height: 1.55; }
+
+.limit-bar {
+  background: var(--surface); border: 1.5px solid var(--line);
+  border-radius: 12px; padding: 12px 18px;
+  display: grid; grid-template-columns: auto 1fr 1fr 1fr; gap: 14px; align-items: center;
+  font-size: clamp(12.5px, 1.05vw, 14.5px); color: var(--muted);
+}
+.limit-bar b { color: var(--fg); }
+
+/* Other options */
+.opt-grid {
+  display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr;
+  gap: 20px; height: 100%; min-height: 0;
+}
+.opt-card {
+  border-radius: 16px; padding: 32px 30px;
+  display: grid; grid-template-rows: auto auto auto; gap: 18px; align-content: start;
+  border: 1.5px solid var(--line); background: var(--surface);
+}
+.opt-card.o-ok { background: var(--ok-soft); border-color: #a7e3ca; }
+.opt-card.o-warn { background: var(--warn-soft); border-color: #f4c892; }
+.opt-card.o-purple { background: var(--purple-soft); border-color: #c9b8fa; }
+.opt-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.opt-top h3 { font-size: clamp(16.5px, 1.45vw, 20px); }
+.opt-letter {
+  display: inline-grid; place-items: center;
+  width: 26px; height: 26px; border-radius: 8px; margin-right: 8px;
+  background: var(--fg); color: #fff; font-size: 14px; font-weight: 800;
+  vertical-align: 2px;
+}
+.opt-desc { margin: 0; font-size: clamp(15px, 1.35vw, 18px); color: var(--fg); line-height: 1.5; }
+.opt-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.opt-list li {
+  background: rgba(255, 255, 255, .8); border-radius: 10px; padding: 11px 14px;
+  font-size: clamp(13.5px, 1.15vw, 15.5px); color: var(--muted); line-height: 1.45;
+}
+.opt-list li b { color: var(--fg); }
+
+/* Diagram + key points */
+.flow-wrap { display: grid; grid-template-rows: 1fr auto; gap: 16px; height: 100%; min-height: 0; }
+.flow-fig { margin: 0; min-height: 0; height: 100%; }
+.flow-fig svg { width: 100%; height: 100%; display: block; }
+.key-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.k-chip {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: 12px; padding: 11px 14px;
+  display: grid; place-items: center;
+  text-align: center; font-size: clamp(13px, 1.12vw, 15px); font-weight: 700;
+}
+
+/* Comparison */
+.cmp-wrap { display: grid; grid-template-rows: 1fr auto; gap: 16px; height: 100%; min-height: 0; }
+.cmp-table {
+  width: 100%; border-collapse: separate; border-spacing: 0;
+  font-size: clamp(13.5px, 1.15vw, 15.5px);
+  border: 1.5px solid var(--line); border-radius: 14px; overflow: hidden;
+}
+.cmp-table th {
+  background: var(--surface); color: var(--muted);
+  font-size: clamp(12.5px, 1.05vw, 14px); font-weight: 700; text-align: left;
+  padding: 11px 16px; border-bottom: 1.5px solid var(--line);
+}
+.cmp-table td { padding: 11px 16px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.cmp-table tr:last-child td { border-bottom: 0; }
+.cmp-table td:first-child { color: var(--fg); font-weight: 700; }
+.cmp-table tr.pick td { background: var(--brand-soft); }
+.cmp-table .opt-letter { width: 22px; height: 22px; font-size: 12.5px; border-radius: 7px; }
+.cmp-table .pill { font-size: 12.5px; padding: 3px 10px; }
+
+.rec-bar {
+  background: var(--brand-soft); border: 1.5px solid #b6ccfe;
+  border-radius: 14px; padding: 14px 20px;
+  display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center;
+  font-size: clamp(13.5px, 1.15vw, 15.5px); color: var(--muted); line-height: 1.55;
+}
+.rec-bar b { color: var(--fg); }
+
+/* Next steps + Open items */
+.road-wrap { display: grid; grid-template-rows: 1fr auto; gap: 20px; height: 100%; }
+.phases-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.ph {
+  background: var(--surface); border: 1.5px solid var(--line);
+  border-radius: 16px; padding: 18px 20px;
+  display: grid; grid-template-rows: auto auto 1fr auto; gap: 8px;
+}
+.ph strong { font-size: clamp(15.5px, 1.35vw, 18px); }
+.ph p { margin: 0; font-size: clamp(13px, 1.05vw, 14.5px); color: var(--muted); line-height: 1.45; }
+.gate {
+  font-size: 12px; font-weight: 700; color: var(--ok);
+  background: var(--ok-soft); padding: 5px 10px; border-radius: 8px; width: fit-content;
+}
+
+.open-bar {
+  background: var(--warn-soft); border: 1.5px solid #f4c892;
+  border-radius: 14px; padding: 16px 22px;
+  display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center;
+}
+.open-items {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+}
+.oi { background: rgba(255, 255, 255, .8); border-radius: 10px; padding: 10px 13px; }
+.oi b { display: block; font-size: 14px; color: var(--fg); margin-bottom: 2px; }
+.oi span { font-size: 12.5px; color: var(--muted); }
+
+/* Responsive fallback for small screens */
+@media (max-width: 900px) {
+  body.mode-present { overflow-y: auto; display: block; }
+  .slide { aspect-ratio: auto; width: 100%; padding: 24px 20px; }
+  .split-2, .steps-4, .branch-bar, .key-3, .grid-2x2, .limit-bar, .opt-grid, .phases-3, .open-bar, .open-items, .rec-bar {
+    grid-template-columns: 1fr;
+  }
+  .grid-2x2, .opt-grid { grid-template-rows: none; }
+  .step-card::after { content: "↓"; right: 50%; top: auto; bottom: -18px; transform: translateX(50%); }
+  .cmp-wrap { overflow-x: auto; }
+  .doc { margin: 0 0 90px; border-radius: 0; padding: 32px 22px 40px; }
+  .doc figure { margin: 12px 0 14px; }
+  .doc td:first-child { white-space: normal; }
+  .controls { flex-wrap: wrap; }
+}
+
+/* Print as 1 slide per landscape page */
+@page { size: landscape; margin: 0; }
+@media print {
+  body { background: #fff !important; overflow: visible !important; display: block !important; }
+  .controls { display: none !important; }
+  .stage { display: block !important; padding: 0 !important; }
+  .slide {
+    display: grid !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    max-width: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    page-break-after: always;
+    break-after: page;
+  }
+  body.mode-report .stage { display: none !important; }
+  body.mode-report .doc {
+    page: report;
+    max-width: none; margin: 0; padding: 0;
+    border: 0; border-radius: 0; box-shadow: none;
+    font-size: 11.5pt;
+  }
+  .doc figure { margin: 10px 0 12px; }
+  .doc figure, .doc table, .doc-summary { break-inside: avoid; }
+  .doc h2, .doc h3, .doc h4 { break-after: avoid; }
+}
+@page report { size: A4 portrait; margin: 16mm 16mm 18mm; }
+</style>
+</head>
+<body class="mode-present">
+
+<main class="stage" id="stage">
+
+  <!-- 版型 1：封面｜報告第一頁 -->
+  <section class="slide slide-cover active">
+    <div class="cover-eyebrow">〔產品〕 · 〔主題分類〕 · 〔YYYY-MM-DD〕 · 〔作者〕</div>
+    <div class="cover-main">
+      <h1>〔報告標題〕</h1>
+      <p class="cover-sub">〔副標題〕</p>
+      <div class="cover-tags">
+        <span class="cover-tag">〔標籤〕</span>
+        <span class="cover-tag">〔標籤〕</span>
+        <span class="cover-tag">〔標籤〕</span>
+      </div>
+    </div>
+    <div class="cover-foot">
+      <span>〔報告類型〕</span>
+      <span>使用 ← → 鍵或下方按鈕切換投影片</span>
+    </div>
+  </section>
+
+  <!-- 版型 2：章節頁｜分隔大段落，頁數多時才用 -->
+  <section class="slide slide-section">
+    <span class="pg-num"></span>
+    <div class="sec-main">
+      <div class="sec-no">01</div>
+      <h2>〔章節標題〕</h2>
+      <p class="sec-sub">〔一句話說明這一章回答什麼〕</p>
+    </div>
+  </section>
+
+  <!-- 版型 3：文字條列｜3–5 個並列的重點、結論或原則 -->
+  <section class="slide">
+    <div class="s-head">
+      <div>
+        <div class="s-kicker">〔章節編號 · 章節名〕</div>
+        <h2>〔標題：一句話講結論〕</h2>
+      </div>
+      <span class="pg-num"></span>
+    </div>
+    <ul class="text-list">
+      <li><b>〔重點〕</b>〔一句說明〕</li>
+      <li><b>〔重點〕</b>〔一句說明，可以稍長一點，最多兩行〕</li>
+      <li><b>〔重點〕</b>〔一句說明〕</li>
+      <li><b>〔重點〕</b>〔一句說明〕</li>
+    </ul>
+  </section>
+
+  <!-- 版型 4：左右對照｜兩種狀態或兩個做法對照（現在／之後、A／B）；不是好壞對照時，✕／✓ 可換成同一種圖示 -->
+  <section class="slide">
+    <div class="s-head">
+      <div>
+        <div class="s-kicker">〔章節編號 · 章節名〕</div>
+        <h2>〔標題：從「左邊」到「右邊」〕</h2>
+      </div>
+      <span class="pg-num"></span>
+    </div>
+    <div class="split-2">
+      <div class="panel panel-old">
+        <span class="pill p-muted">〔左欄標籤〕</span>
+        <ul class="big-list">
+          <li><span class="ic-circle ic-x">✕</span>〔項目〕</li>
+          <li><span class="ic-circle ic-x">✕</span>〔項目，可以稍長一點〕</li>
+          <li><span class="ic-circle ic-x">✕</span>〔項目〕</li>
+          <li><span class="ic-circle ic-x">✕</span>〔項目〕</li>
+        </ul>
+      </div>
+      <div class="panel panel-new">
+        <span class="pill p-brand">〔右欄標籤〕</span>
+        <ul class="big-list">
+          <li><span class="ic-circle ic-v">✓</span>〔項目〕</li>
+          <li><span class="ic-circle ic-v">✓</span>〔項目，可以稍長一點〕</li>
+          <li><span class="ic-circle ic-v">✓</span>〔項目〕</li>
+          <li><span class="ic-circle ic-v">✓</span>〔項目〕</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 版型 5：步驟流程｜4 個依序發生的步驟，下方放例外或補充；focus 標出重點步驟，done 標出結果 -->
+  <section class="slide">
+    <div class="s-head">
+      <div>
+        <div class="s-kicker">〔章節編號 · 章節名〕</div>
+        <h2>〔標題：步驟 → 步驟 → 步驟 → 結果〕</h2>
+      </div>
+      <span class="pg-num"></span>
+    </div>
+    <div class="journey-wrap">
+      <div class="steps-4">
+        <div class="step-card">
+          <div class="step-no">1</div>
+          <strong>〔步驟〕</strong>
+          <p>〔一句說明〕</p>
+        </div>
+        <div class="step-card">
+          <div class="step-no">2</div>
+          <strong>〔步驟〕</strong>
+          <p>〔一句說明〕</p>
+        </div>
+        <div class="step-card focus">
+          <div class="step-no">3</div>
+          <strong>〔重點步驟〕</strong>
+          <p>〔一句說明，可以稍長一點〕</p>
+        </div>
+        <div class="step-card done">
+          <div class="step-no">4</div>
+          <strong>〔結果〕</strong>
+          <p>〔一句說明〕</p>
+        </div>
+      </div>
+
+      <div class="branch-bar">
+        <div class="b-box"><b>〔補充標題〕</b><span>〔一句說明〕</span></div>
+        <div class="b-box"><b>〔補充標題〕</b><span>〔一句說明〕</span></div>
+        <div class="b-box"><b>〔補充標題〕</b><span>〔一句說明〕</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 版型 6：四格卡片｜4 個同等重要的理由、特性或風險，下方放限制或附註 -->
+  <section class="slide">
+    <div class="s-head">
+      <div>
+        <div class="s-kicker">〔章節編號 · 章節名〕</div>
+        <h2>〔標題：一句話講結論〕</h2>
+      </div>
+      <span class="pg-num"></span>
+    </div>
+    <div class="adv-wrap">
+      <div class="grid-2x2">
+        <div class="safe-card">
+          <span class="pill p-ok">〔標籤〕</span>
+          <h3>〔卡片標題〕</h3>
+          <p>〔一到兩句說明，寫具體的事實。〕</p>
+        </div>
+        <div class="safe-card">
+          <span class="pill p-brand">〔標籤〕</span>
+          <h3>〔卡片標題〕</h3>
+          <p>〔一到兩句說明。〕</p>
+        </div>
+        <div class="safe-card">
+          <span class="pill p-purple">〔標籤〕</span>
+          <h3>〔卡片標題〕</h3>
+          <p>〔一到兩句說明。〕</p>
+        </div>
+        <div class="safe-card">
+          <span class="pill p-warn">〔標籤〕</span>
+          <h3>〔卡片標題〕</h3>
+          <p>〔一到兩句說明。〕</p>
+        </div>
+      </div>
+
+      <div class="limit-bar">
+        <span class="pill p-muted">〔附註標籤〕</span>
+        <span><b>〔關鍵字〕</b>〔一句說明〕</span>
+        <span><b>〔關鍵字〕</b>〔一句說明〕</span>
+        <span><b>〔關鍵字〕</b>〔一句說明〕</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 版型 7：選項卡片｜2 個候選做法各自的細節；o-purple 標出較建議的一個 -->
+  <section class="slide">
+    <div class="s-head">
+      <div>
+        <div class="s-kicker">〔章節編號 · 章節名〕</div>
+        <h2>〔標題：有兩種做法〕</h2>
+      </div>
+      <span class="pg-num"></span>
+    </div>
+    <div class="opt-grid">
+      <div class="opt-card o-purple">
+        <div class="opt-top">
+          <h3><span class="opt-letter">A</span>〔做法名稱〕</h3>
+          <span class="pill p-purple">〔前提或標籤〕</span>
+        </div>
+        <p class="opt-desc">〔一句話說明這個做法。〕</p>
+        <ul class="opt-list">
+          <li><b>〔面向〕：</b>〔說明〕</li>
+          <li><b>〔面向〕：</b>〔說明，可以稍長一點〕</li>
+          <li><b>〔面向〕：</b>〔說明〕</li>
+          <li><b>〔面向〕：</b>〔說明〕</li>
+        </ul>
+      </div>
+      <div class="opt-card">
+        <div class="opt-top">
+          <h3><span class="opt-letter">B</span>〔做法名稱〕</h3>
+          <span class="pill p-muted">〔前提或標籤〕</span>
+        </div>
+        <p class="opt-desc">〔一句話說明這個做法。〕</p>
+        <ul class="opt-list">
+          <li><b>〔面向〕：</b>〔說明〕</li>
+          <li><b>〔面向〕：</b>〔說明〕</li>
+          <li><b>〔面向〕：</b>〔說明〕</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 版型 8：圖＋重點｜流程圖、架構圖或循序圖，下方 3 個讀圖重點；示範的是循序圖 -->
+  <section class="slide">
+    <div class="s-head">
+      <div>
+        <div class="s-kicker">〔章節編號 · 章節名〕</div>
+        <h2>〔標題：這張圖說明的事〕</h2>
+      </div>
+      <span class="pg-num"></span>
+    </div>
+    <div class="flow-wrap">
+      <figure class="flow-fig">
+<svg viewBox="0 0 1000 370" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="〔用一句話說明這張圖：誰對誰做了什麼〕">
+<defs>
+<marker id="fss" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#64748b"/></marker>
+<marker id="fsp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#6441c4"/></marker>
+</defs>
+<rect x="5" y="6" width="170" height="46" rx="12" fill="#f5f7fb" stroke="#cbd5e1" stroke-width="1.6"/>
+<text x="90" y="34" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">〔角色 1〕</text>
+<line x1="90" y1="52" x2="90" y2="366" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4 4"/>
+<rect x="255" y="6" width="170" height="46" rx="12" fill="#f0ebfe" stroke="#6441c4" stroke-width="1.6"/>
+<text x="340" y="26" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">〔角色 2〕</text>
+<text x="340" y="43" text-anchor="middle" font-size="11" font-weight="700" fill="#6441c4">〔副標〕</text>
+<line x1="340" y1="52" x2="340" y2="366" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4 4"/>
+<rect x="535" y="6" width="170" height="46" rx="12" fill="#f5f7fb" stroke="#cbd5e1" stroke-width="1.6"/>
+<text x="620" y="34" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">〔角色 3〕</text>
+<line x1="620" y1="52" x2="620" y2="366" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4 4"/>
+<rect x="805" y="6" width="170" height="46" rx="12" fill="#f5f7fb" stroke="#cbd5e1" stroke-width="1.6"/>
+<text x="890" y="34" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">〔角色 4〕</text>
+<line x1="890" y1="52" x2="890" y2="366" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4 4"/>
+<line x1="94" y1="82" x2="616" y2="82" stroke="#64748b" stroke-width="2" marker-end="url(#fss)"/>
+<text x="215" y="74" text-anchor="middle" font-size="12.5" fill="#0f172a"><tspan font-weight="800">1</tspan>　〔動作〕</text>
+<line x1="624" y1="110" x2="886" y2="110" stroke="#64748b" stroke-width="2" marker-end="url(#fss)"/>
+<text x="755" y="102" text-anchor="middle" font-size="12.5" fill="#0f172a"><tspan font-weight="800">2</tspan>　〔請求〕</text>
+<rect x="792" y="128" width="196" height="44" rx="11" fill="#e3f6ee" stroke="#0e8057" stroke-width="1.4"/>
+<text x="890" y="146" text-anchor="middle" font-size="12.5" fill="#065f46"><tspan font-weight="800">3</tspan>　〔處理〕</text>
+<text x="890" y="163" text-anchor="middle" font-size="12.5" fill="#065f46">〔兩行方框〕</text>
+<line x1="886" y1="200" x2="624" y2="200" stroke="#64748b" stroke-width="2" marker-end="url(#fss)"/>
+<text x="755" y="192" text-anchor="middle" font-size="12.5" fill="#0f172a"><tspan font-weight="800">4</tspan>　〔回應〕</text>
+<line x1="616" y1="228" x2="344" y2="228" stroke="#64748b" stroke-width="2" marker-end="url(#fss)"/>
+<text x="480" y="220" text-anchor="middle" font-size="12.5" fill="#0f172a"><tspan font-weight="800">5</tspan>　〔呼叫〕</text>
+<line x1="336" y1="256" x2="94" y2="256" stroke="#6441c4" stroke-width="2" marker-start="url(#fsp)" marker-end="url(#fsp)"/>
+<text x="215" y="248" text-anchor="middle" font-size="12.5" fill="#6441c4"><tspan font-weight="800">6</tspan>　〔雙向互動〕</text>
+<rect x="225" y="273" width="230" height="22" rx="11" fill="#f0ebfe" stroke="#6441c4" stroke-width="1.4"/>
+<text x="340" y="288.5" text-anchor="middle" font-size="12.5" fill="#3b1d8c"><tspan font-weight="800">7</tspan>　〔內部步驟〕</text>
+<line x1="344" y1="322" x2="616" y2="322" stroke="#64748b" stroke-width="2" marker-end="url(#fss)"/>
+<text x="480" y="314" text-anchor="middle" font-size="12.5" fill="#0f172a"><tspan font-weight="800">8</tspan>　〔回傳〕</text>
+<rect x="530" y="339" width="180" height="22" rx="11" fill="#eaf0ff" stroke="#1a56f0" stroke-width="1.4"/>
+<text x="620" y="354.5" text-anchor="middle" font-size="12.5" fill="#1039a8"><tspan font-weight="800">9</tspan>　〔完成〕</text>
+</svg>
+      </figure>
+      <div class="key-3">
+        <div class="k-chip">〔讀圖重點〕</div>
+        <div class="k-chip">〔讀圖重點〕</div>
+        <div class="k-chip">〔讀圖重點〕</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 版型 9：比較表｜多個選項在數個面向上的比較，pick 標出建議的一列，下方放結論 -->
+  <section class="slide">
+    <div class="s-head">
+      <div>
+        <div class="s-kicker">〔章節編號 · 章節名〕</div>
+        <h2>〔標題：一句話講結論〕</h2>
+      </div>
+      <span class="pg-num"></span>
+    </div>
+    <div class="cmp-wrap">
+      <table class="cmp-table">
+        <thead>
+          <tr>
+            <th>〔選項〕</th>
+            <th>〔面向〕</th>
+            <th>〔面向〕</th>
+            <th>〔面向〕</th>
+            <th>〔面向〕</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="pick">
+            <td><span class="opt-letter">A</span>〔選項名稱〕</td>
+            <td>〔值〕</td>
+            <td>〔值〕</td>
+            <td>〔值〕</td>
+            <td><span class="pill p-ok">〔評等〕</span></td>
+          </tr>
+          <tr>
+            <td><span class="opt-letter">B</span>〔選項名稱〕</td>
+            <td>〔值〕</td>
+            <td>〔值〕</td>
+            <td>〔值〕</td>
+            <td><span class="pill p-purple">〔評等〕</span></td>
+          </tr>
+          <tr>
+            <td><span class="opt-letter">C</span>〔選項名稱〕</td>
+            <td>〔值〕</td>
+            <td>〔值〕</td>
+            <td>〔值〕</td>
+            <td><span class="pill p-muted">〔評等〕</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="rec-bar">
+        <span class="pill p-brand">〔結論標籤〕</span>
+        <span><b>A</b> 〔一句說明〕；<b>B</b> 〔一句說明〕；<b>C</b> 〔一句說明〕。</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 版型 10：階段＋待確認｜3 個推進階段與完成條件，下方放待決定事項 -->
+  <section class="slide">
+    <div class="s-head">
+      <div>
+        <div class="s-kicker">〔章節編號 · 章節名〕</div>
+        <h2>〔標題〕</h2>
+      </div>
+      <span class="pg-num"></span>
+    </div>
+    <div class="road-wrap">
+      <div class="phases-3">
+        <div class="ph">
+          <span class="pill p-muted">〔階段 1〕</span>
+          <strong>〔階段標題〕</strong>
+          <p>〔要做的事〕</p>
+          <span class="gate">✓ 〔完成條件〕</span>
+        </div>
+        <div class="ph">
+          <span class="pill p-brand">〔階段 2〕</span>
+          <strong>〔階段標題〕</strong>
+          <p>〔要做的事〕</p>
+          <span class="gate">✓ 〔完成條件〕</span>
+        </div>
+        <div class="ph">
+          <span class="pill p-ok">〔階段 3〕</span>
+          <strong>〔階段標題〕</strong>
+          <p>〔要做的事〕</p>
+          <span class="gate">✓ 〔完成條件〕</span>
+        </div>
+      </div>
+
+      <div class="open-bar">
+        <span class="pill p-warn">〔待確認〕</span>
+        <div class="open-items">
+          <div class="oi">
+            <b>〔問題〕</b>
+            <span>〔建議〕</span>
+          </div>
+          <div class="oi">
+            <b>〔問題〕</b>
+            <span>〔建議〕</span>
+          </div>
+          <div class="oi">
+            <b>〔問題〕</b>
+            <span>〔建議〕</span>
+          </div>
+          <div class="oi">
+            <b>〔問題〕</b>
+            <span>〔建議〕</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- 書面報告：章節依主題安排，以下只示範可用的元素（摘要框、標題層級、段落、清單、表格、強調列、圖與圖說） -->
+<article class="doc" id="doc" aria-label="書面報告">
+  <header class="doc-head">
+    <div class="doc-eyebrow">〔產品〕 · 〔主題分類〕 · 〔YYYY-MM-DD〕 · 〔作者〕</div>
+    <h1>〔報告標題〕</h1>
+    <p class="doc-lead">〔副標題。〕</p>
+  </header>
+
+  <section class="doc-summary">
+    <h2>摘要</h2>
+    <p>〔一段完整的結論：讀者只看這段也知道建議什麼、為什麼。〕</p>
+    <p>〔第二段：前提、限制或下一步。〕</p>
+  </section>
+
+  <section>
+    <h2>1. 〔章節標題〕</h2>
+    <p>〔段落文字。用完整句子寫，一段講一件事。〕</p>
+    <h3>〔小節標題〕</h3>
+    <ul>
+      <li>〔清單項目。〕</li>
+      <li><b>〔粗體開頭〕</b>：〔清單項目。〕</li>
+      <li>〔清單項目。〕</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>2. 〔章節標題〕</h2>
+    <ol>
+      <li><b>〔步驟〕</b>：〔說明。〕</li>
+      <li><b>〔步驟〕</b>：〔說明。〕</li>
+      <li><b>〔步驟〕</b>：〔說明。〕</li>
+    </ol>
+    <table>
+      <thead><tr><th>〔欄位〕</th><th>〔欄位〕</th></tr></thead>
+      <tbody>
+        <tr><td>〔項目〕</td><td>〔說明。〕</td></tr>
+        <tr><td>〔項目〕</td><td>〔說明。〕</td></tr>
+        <tr><td>〔項目〕</td><td>〔說明。〕</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>3. 〔章節標題〕</h2>
+    <p>〔段落文字。〕</p>
+    <h4>〔圖的標題〕</h4>
+    <figure>
+      <svg viewBox="0 0 1000 370" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="〔用一句話說明這張圖：誰對誰做了什麼〕">
+      <defs>
+      <marker id="fds" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#64748b"/></marker>
+      <marker id="fdp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#6441c4"/></marker>
+      </defs>
+      <rect x="5" y="6" width="170" height="46" rx="12" fill="#f5f7fb" stroke="#cbd5e1" stroke-width="1.6"/>
+      <text x="90" y="34" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">〔角色 1〕</text>
+      <line x1="90" y1="52" x2="90" y2="366" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4 4"/>
+      <rect x="255" y="6" width="170" height="46" rx="12" fill="#f0ebfe" stroke="#6441c4" stroke-width="1.6"/>
+      <text x="340" y="26" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">〔角色 2〕</text>
+      <text x="340" y="43" text-anchor="middle" font-size="11" font-weight="700" fill="#6441c4">〔副標〕</text>
+      <line x1="340" y1="52" x2="340" y2="366" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4 4"/>
+      <rect x="535" y="6" width="170" height="46" rx="12" fill="#f5f7fb" stroke="#cbd5e1" stroke-width="1.6"/>
+      <text x="620" y="34" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">〔角色 3〕</text>
+      <line x1="620" y1="52" x2="620" y2="366" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4 4"/>
+      <rect x="805" y="6" width="170" height="46" rx="12" fill="#f5f7fb" stroke="#cbd5e1" stroke-width="1.6"/>
+      <text x="890" y="34" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">〔角色 4〕</text>
+      <line x1="890" y1="52" x2="890" y2="366" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4 4"/>
+      <line x1="94" y1="82" x2="616" y2="82" stroke="#64748b" stroke-width="2" marker-end="url(#fds)"/>
+      <text x="215" y="74" text-anchor="middle" font-size="12.5" fill="#0f172a"><tspan font-weight="800">1</tspan>　〔動作〕</text>
+      <line x1="624" y1="110" x2="886" y2="110" stroke="#64748b" stroke-width="2" marker-end="url(#fds)"/>
+      <text x="755" y="102" text-anchor="middle" font-size="12.5" fill="#0f172a"><tspan font-weight="800">2</tspan>　〔請求〕</text>
+      <rect x="792" y="128" width="196" height="44" rx="11" fill="#e3f6ee" stroke="#0e8057" stroke-width="1.4"/>
+      <text x="890" y="146" text-anchor="middle" font-size="12.5" fill="#065f46"><tspan font-weight="800">3</tspan>　〔處理〕</text>
+      <text x="890" y="163" text-anchor="middle" font-size="12.5" fill="#065f46">〔兩行方框〕</text>
+      <line x1="886" y1="200" x2="624" y2="200" stroke="#64748b" stroke-width="2" marker-end="url(#fds)"/>
+      <text x="755" y="192" text-anchor="middle" font-size="12.5" fill="#0f172a"><tspan font-weight="800">4</tspan>　〔回應〕</text>
+      <line x1="616" y1="228" x2="344" y2="228" stroke="#64748b" stroke-width="2" marker-end="url(#fds)"/>
+      <text x="480" y="220" text-anchor="middle" font-size="12.5" fill="#0f172a"><tspan font-weight="800">5</tspan>　〔呼叫〕</text>
+      <line x1="336" y1="256" x2="94" y2="256" stroke="#6441c4" stroke-width="2" marker-start="url(#fdp)" marker-end="url(#fdp)"/>
+      <text x="215" y="248" text-anchor="middle" font-size="12.5" fill="#6441c4"><tspan font-weight="800">6</tspan>　〔雙向互動〕</text>
+      <rect x="225" y="273" width="230" height="22" rx="11" fill="#f0ebfe" stroke="#6441c4" stroke-width="1.4"/>
+      <text x="340" y="288.5" text-anchor="middle" font-size="12.5" fill="#3b1d8c"><tspan font-weight="800">7</tspan>　〔內部步驟〕</text>
+      <line x1="344" y1="322" x2="616" y2="322" stroke="#64748b" stroke-width="2" marker-end="url(#fds)"/>
+      <text x="480" y="314" text-anchor="middle" font-size="12.5" fill="#0f172a"><tspan font-weight="800">8</tspan>　〔回傳〕</text>
+      <rect x="530" y="339" width="180" height="22" rx="11" fill="#eaf0ff" stroke="#1a56f0" stroke-width="1.4"/>
+      <text x="620" y="354.5" text-anchor="middle" font-size="12.5" fill="#1039a8"><tspan font-weight="800">9</tspan>　〔完成〕</text>
+      </svg>
+      <figcaption>〔圖說：這張圖以什麼為例、顏色代表什麼。〕</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>4. 〔章節標題〕</h2>
+    <table>
+      <thead><tr><th>〔選項〕</th><th>〔面向〕</th><th>〔面向〕</th><th>〔面向〕</th></tr></thead>
+      <tbody>
+        <tr class="pick"><td>A　〔選項名稱〕</td><td>〔值〕</td><td>〔值〕</td><td>〔值〕</td></tr>
+        <tr><td>B　〔選項名稱〕</td><td>〔值〕</td><td>〔值〕</td><td>〔值〕</td></tr>
+        <tr><td>C　〔選項名稱〕</td><td>〔值〕</td><td>〔值〕</td><td>〔值〕</td></tr>
+      </tbody>
+    </table>
+    <p><b>〔結論標籤〕：</b>〔一句結論。〕</p>
+  </section>
+</article>
+
+<nav class="controls" aria-label="控制列">
+  <div class="slide-nav">
+    <button class="ctrl-btn" id="prevBtn" type="button">← 上一頁</button>
+    <div class="dots" id="dots"></div>
+    <span class="counter" id="counter">1 / 10</span>
+    <button class="ctrl-btn" id="nextBtn" type="button">下一頁 →</button>
+  </div>
+  <div class="modes" role="group" aria-label="檢視模式">
+    <button class="mode-btn active" data-mode="present" type="button">投影片</button>
+    <button class="mode-btn" data-mode="overview" type="button">總覽</button>
+    <button class="mode-btn" data-mode="report" type="button">書面報告</button>
+  </div>
+  <button class="ctrl-btn" id="fsBtn" type="button">全螢幕</button>
+</nav>
+
+<script>
+(() => {
+  const body = document.body;
+  const slides = [...document.querySelectorAll(".slide")];
+  const dotsEl = document.getElementById("dots");
+  const counterEl = document.getElementById("counter");
+  const prevBtn = document.getElementById("prevBtn");
+  const nextBtn = document.getElementById("nextBtn");
+  const fsBtn = document.getElementById("fsBtn");
+  const modeBtns = [...document.querySelectorAll(".mode-btn")];
+  let idx = 0;
+
+  slides.forEach((_, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "dot-btn" + (i === 0 ? " active" : "");
+    b.setAttribute("aria-label", `第 ${i + 1} 頁`);
+    b.addEventListener("click", () => go(i));
+    dotsEl.appendChild(b);
+  });
+
+  const isMode = (mode) => body.classList.contains("mode-" + mode);
+
+  function go(n) {
+    idx = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, i) => s.classList.toggle("active", i === idx));
+    [...dotsEl.children].forEach((d, i) => d.classList.toggle("active", i === idx));
+    counterEl.textContent = `${idx + 1} / ${slides.length}`;
+    prevBtn.disabled = idx === 0;
+    nextBtn.disabled = idx === slides.length - 1;
+    if (isMode("overview")) {
+      slides[idx].scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }
+
+  function setMode(mode) {
+    body.classList.remove("mode-present", "mode-overview", "mode-report");
+    body.classList.add("mode-" + mode);
+    modeBtns.forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+    if (mode === "report") {
+      window.scrollTo(0, 0);
+    } else if (mode === "overview") {
+      slides[idx].scrollIntoView({ block: "center" });
+    }
+  }
+
+  prevBtn.addEventListener("click", () => go(idx - 1));
+  nextBtn.addEventListener("click", () => go(idx + 1));
+  modeBtns.forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
+
+  fsBtn.addEventListener("click", () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.();
+    } else {
+      document.exitFullscreen?.();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") {
+      if (isMode("present")) {
+        e.preventDefault();
+        go(idx + 1);
+      }
+    } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+      if (isMode("present")) {
+        e.preventDefault();
+        go(idx - 1);
+      }
+    } else if (e.key === "Home") {
+      if (!isMode("report")) go(0);
+    } else if (e.key === "End") {
+      if (!isMode("report")) go(slides.length - 1);
+    } else if (e.key.toLowerCase() === "g") {
+      setMode(isMode("overview") ? "present" : "overview");
+    } else if (e.key.toLowerCase() === "r") {
+      setMode(isMode("report") ? "present" : "report");
+    } else if (e.key.toLowerCase() === "f") {
+      fsBtn.click();
+    }
+  });
+
+  const pad = (n) => String(n).padStart(2, "0");
+  slides.forEach((s, i) => {
+    const num = s.querySelector(".pg-num");
+    if (num) num.textContent = `${pad(i + 1)} / ${pad(slides.length)}`;
+  });
+
+  const slideFromHash = Number.parseInt(location.hash.slice(1), 10);
+  go(Number.isInteger(slideFromHash) ? slideFromHash - 1 : 0);
+  setMode(location.hash === "#report" ? "report" : "present");
+})();
+</script>
+</body>
+</html>

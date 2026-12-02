@@ -1,0 +1,6 @@
+interface:
+  display_name: "Report"
+  short_description: "Turn a finished discussion into an HTML report from a bundled template"
+  default_prompt: "使用 $report 把這次討論的結果依我的要求整理成 HTML 報告：從範本挑版型，內容只放這次要求需要的，範本有的檢視模式都保留。"
+policy:
+  allow_implicit_invocation: false

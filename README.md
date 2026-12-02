@@ -3,7 +3,7 @@
 個人的跨裝置 agent engineering environment。這個 repository 以 Matt Pocock skills 作為 pinned upstream base，只保留真正不同的 local documentation / optional critique abilities 與少量 global overlay。
 
 - Matt Pocock skills = generic engineering workflow base
-- local skills = 獨立 Design Doc artifact / 選用 critique / 手動 cleanup / herdr pointer
+- local skills = 獨立 Design Doc artifact / 選用 critique / 手動 cleanup / 手動 HTML report / herdr pointer
 - `instructions/common.md` = 輕量 workflow / Apple-platform overlay
 - `skills-manifest.json` = 決定哪些 upstream skills 會被安裝
 - Git submodule gitlink = upstream 版本唯一 pin
@@ -29,6 +29,7 @@ Our local skills
 ├─ challenge    # manual adversarial critique
 ├─ review       # manual independent assessment
 ├─ cleanup      # manual .scratch working-artifact cleanup
+├─ report       # manual HTML report from a bundled template
 └─ herdr        # pointer to the installed herdr binary's bundled skill
 
 Lightweight overlay
@@ -73,6 +74,8 @@ grill-with-docs / decisions
 `design` 從已確立的需求、spec、工作規劃與相關 repository evidence，**只做 extraction / organization / visualization**，將 Current / Target architecture、protocol/function、state ownership、runtime、migration phases、工時與驗證整理成自足的固定格式 Design Doc；不重新做 architecture decisions。
 
 **Design Doc 不露出 ticket ID、標題、狀態、tracker URL 或 ticket-to-phase mapping。** 詳細工作項目可彙整成工程 phase，但文件必須能獨立閱讀，不能要求讀者回到 tracker 或 spec 才看得懂。Implementation 仍依 spec 和確認過的工作規劃；實作發現新證據可適度調整，必要時才同步文件。
+
+`report` 僅在使用者明確呼叫 `$report` 時執行：把討論完的結果依要求做成 HTML 報告。樣式與檢視模式由 `skills/report/templates/` 裡選定的範本決定，內容只放這次要求需要的。新增範本只要放進一個 HTML 檔，開頭註解寫明版型、模式與驗證方式。
 
 `challenge` 和 `review` 僅在使用者主動呼叫時執行；不自動串接，也不是 implementation 必經的 acceptance gate。
 
@@ -138,6 +141,7 @@ skills/design/
 skills/challenge/
 skills/review/
 skills/cleanup/
+skills/report/
 skills/herdr/
 ~~~
 
@@ -299,7 +303,7 @@ skills/<name>/agents/openai.yaml
 
 Installer 會驗證 local metadata。Upstream skill 使用 Matt 自己的 `SKILL.md` invocation metadata，不要求我們額外包一份 `agents/openai.yaml`。
 
-手動呼叫限定（`challenge`、`cleanup`、`design`、`review`）必須兩邊同時設定，installer 會驗證兩者一致：
+手動呼叫限定（`challenge`、`cleanup`、`design`、`report`、`review`）必須兩邊同時設定，installer 會驗證兩者一致：
 
 ```
 SKILL.md frontmatter          disable-model-invocation: true      # Claude Code
