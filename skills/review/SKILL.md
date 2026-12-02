@@ -1,16 +1,16 @@
 ---
 name: review
-description: On explicit user request, independently assess whether an existing technical design or implementation spec is defensible enough to become an accepted baseline. Verify material claims against authoritative requirements and repository evidence, report only acceptance-relevant findings, and return ACCEPT, ACCEPT WITH NON-BLOCKING NOTES, REVISE, or BLOCKED. Do not redesign or perform exploratory multi-role critique.
+description: Independently assess whether an existing design or implementation spec can become an accepted baseline; returns ACCEPT, ACCEPT WITH NON-BLOCKING NOTES, REVISE or BLOCKED.
 disable-model-invocation: true
 ---
 
 # Independent Technical Review
 
-`review` 是使用者**手動呼叫**的選用技術審查，不是主流程的必經 acceptance gate。它回答：
+`review` 回答：
 
 > 這份既有 proposal 在目前 requirements 與可取得 evidence 下，是否足以成為 downstream implementation baseline？
 
-它不是 `challenge`：challenge 追求更多盲點；review 追求低噪音、可證實、會影響 acceptance 的 findings。
+它追求低噪音、可證實、會影響 acceptance 的 findings；要多角度找盲點用 `challenge`。
 
 ## 1. Independence
 
@@ -21,7 +21,7 @@ Independent reviewer 的必要 context 只有：
 - review subject；
 - confirmed requirements / decisions / invariants；
 - relevant repository / tests / project instructions；
-- prior accepted baseline（review implementation spec 時）。
+- 前次 review 的 acceptance basis 與 reopen conditions（若有）。
 
 不要把作者未寫入 artifact 的 hidden reasoning、辯護過程或其他 challenger 結論當成 acceptance evidence。
 
@@ -38,8 +38,6 @@ Independent reviewer 的必要 context 只有：
 
 已有清楚 subject 時直接開始，不做形式上的重新確認。
 
-Implementation spec 使用 [spec-fidelity.md](spec-fidelity.md) branch；其餘 technical design 使用本流程。
-
 ## 3. Verify material claims
 
 只查會影響 verdict 的 claims。Repository current facts 以 code/tests 為準。
@@ -52,6 +50,14 @@ Implementation spec 使用 [spec-fidelity.md](spec-fidelity.md) branch；其餘 
 - representative runtime / failure / lifecycle behavior；
 - migration / compatibility assumptions；
 - verification strategy 是否能觀察 promised behavior。
+
+Subject 是 implementation spec 時，另外確認：
+
+- 架構相關陳述都能追溯到已確認決策、ADR / wayfinder 結論、prototype evidence 或 repository 現況；post-spec 的 Design Doc 是說明，不算來源；
+- 已確認的 negative requirements、non-goals 與 compatibility constraints 都還在；
+- implementation 範例沒有被升格成必要架構，未定的建議沒有被寫成已確認決策；
+- acceptance criteria 與 migration / compatibility 成功條件可觀察，並寫明哪些實作發現必須 reopen 決策；
+- planned validation 沒有被寫成已完成的 evidence。
 
 需要 module/interface judgement 時使用 upstream `codebase-design` vocabulary。不要把整個 repository 重新探索一遍。
 
@@ -67,8 +73,10 @@ Finding 必須包含：
 
 只報真正影響 acceptance 或值得 downstream 明確追蹤的事項。
 
-- 缺少 human decision → 不替 human 決定；回 `grilling` / `grill-with-docs`。
+- 缺少 human decision → 交給 human，回 `grill-with-docs`。
 - 需要新 target architecture → 回 `grill-with-docs` / `to-spec` 補決策；`design` 只在決策確定後同步文件。
+- spec 只是漏寫或寫錯已確認的決策 → 直接修正 spec，或回 `to-spec`。
+- Design Doc 只是呈現或同步問題 → 直接修正文件，或用 `design` 重新生成。
 - 只是探索性 concern、沒有 evidence → 不升格成 blocker；必要時標 NOTE 或交 `challenge`。
 - naming / private helper /一般 implementation taste 不影響 architecture contract 時，不列 blocker。
 
@@ -103,10 +111,4 @@ Notes: <n>
 
 - **Acceptance basis**
 - **Reopen conditions**
-- **Next step**
-
-## 6. Optional follow-up
-
-由使用者決定是否依 verdict 回到 requirement / spec / planning authority 修正技術決策。若僅是獨立 Design Doc 的呈現或同步問題，直接修正文件，或刪檔後用 `design` 重新生成。
-
-Review 不自動觸發 `to-spec`、`to-tickets` 或 `challenge`；它不是 engineering implementation 的強制 gate。
+- **Next step**：是否依 verdict 回到 requirement / spec / planning 修正，由使用者決定。

@@ -64,7 +64,7 @@ jobs:
               '',
               '### Review checklist',
               '- [ ] 檢查 Matt upstream 變更',
-              '- [ ] 評估 local design / review / challenge Skills',
+              '- [ ] 評估 skills/ 底下的 local skills',
               '- [ ] 檢查 instructions/common.md',
               '- [ ] 決定是否升級 upstream pin',
               '- [ ] 升級後執行測試與 verify'

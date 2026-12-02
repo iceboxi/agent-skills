@@ -339,8 +339,9 @@ def plan_install_sources(
     adopt_instructions: bool = False,
     managed_skill_roots: list[Path] | None = None,
     tools: list[Tool] | None = None,
+    *,
+    repository_root: Path,
 ) -> list[Action]:
-    repository_root = Path(__file__).resolve().parent
     common = repository_root / "instructions/common.md"
     if common.is_symlink() or not common.is_file() or not common.read_text(encoding="utf-8").strip():
         raise InstallError(f"Missing, empty, or symlinked common instructions: {common}")
@@ -359,35 +360,6 @@ def plan_install_sources(
                 )
             )
     for target in instruction_targets:
-        actions.append(plan_action(common, home / target, adopt_identical, adopt_instructions))
-    return actions
-
-
-def plan_install(
-    skills_root: Path,
-    home: Path,
-    adopt_identical: bool,
-    adopt_instructions: bool = False,
-) -> list[Action]:
-    """Backwards-compatible local-only planner used by tests and migrations."""
-    skills = validate_skills(skills_root)
-    repository_root = skills_root.parent
-    common = repository_root / "instructions/common.md"
-    if common.is_symlink() or not common.is_file() or not common.read_text(encoding="utf-8").strip():
-        raise InstallError(f"Missing, empty, or symlinked common instructions: {common}")
-
-    actions = []
-    for target_root in TARGET_ROOTS:
-        for skill in skills:
-            actions.append(
-                plan_action(
-                    skill,
-                    home / target_root / skill.name,
-                    adopt_identical,
-                    managed_skill_roots=[skills_root],
-                )
-            )
-    for target in INSTRUCTION_TARGETS:
         actions.append(plan_action(common, home / target, adopt_identical, adopt_instructions))
     return actions
 
@@ -453,6 +425,9 @@ def apply_install(actions: list[Action], home: Path, stale_links: list[Path] | N
                 raise InstallError(f"Stale link changed during migration: {path}")
             path.unlink()
             removed_links.append((path, target))
+        # Again after stale removal: a stale path can alias a planned link, and the wrapper
+        # no longer re-verifies after install.
+        verify_install(actions)
     except BaseException as error:
         rollback_errors = []
         for path, target in reversed(removed_links):
@@ -493,6 +468,10 @@ def find_stale_managed_skill_links(
         installed_root = home / target_root
         if not installed_root.is_dir():
             continue
+        # A retired root symlinked to a live root (e.g. ~/.codex/skills -> ~/.agents/skills)
+        # would make every live link look stale; the alias is the user's, so skip it.
+        if target_root in RETIRED_ROOTS and installed_root.is_symlink():
+            continue
         for destination in installed_root.iterdir():
             if not destination.is_symlink():
                 continue
@@ -504,11 +483,6 @@ def find_stale_managed_skill_links(
             if any(target == root or target.is_relative_to(root) for root in resolved_roots):
                 stale.append(destination)
     return sorted(stale)
-
-
-def remove_stale_managed_skill_links(paths: list[Path]) -> None:
-    for path in paths:
-        path.unlink()
 
 
 def main() -> int:
@@ -560,6 +534,7 @@ def main() -> int:
             args.adopt_instructions,
             managed_skill_roots=managed_roots,
             tools=tools,
+            repository_root=repository_root,
         )
         current_skill_names = {skill.name for skill in skills}
         stale_links = find_stale_managed_skill_links(home, managed_roots, current_skill_names)

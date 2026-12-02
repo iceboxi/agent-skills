@@ -69,17 +69,24 @@ class InstallerTests(unittest.TestCase):
         )
 
     def actions(self, adopt=False, adopt_instructions=False):
-        return install.plan_install(self.skills, self.home, adopt, adopt_instructions)
+        return install.plan_install_sources(
+            install.validate_skills(self.skills),
+            self.home,
+            adopt,
+            adopt_instructions,
+            managed_skill_roots=[self.skills],
+            repository_root=self.skills.parent,
+        )
 
     def catalog_actions(self):
         skills, roots = install.load_install_skills(self.skills.parent)
-        with patch.object(install, "__file__", str(self.skills.parent / "install.py")):
-            return install.plan_install_sources(
-                skills,
-                self.home,
-                adopt_identical=False,
-                managed_skill_roots=roots,
-            )
+        return install.plan_install_sources(
+            skills,
+            self.home,
+            adopt_identical=False,
+            managed_skill_roots=roots,
+            repository_root=self.skills.parent,
+        )
 
     def catalog_destinations(self):
         return [self.home / root / name for root in ROOTS
@@ -105,9 +112,13 @@ class InstallerTests(unittest.TestCase):
             self.assertTrue((alpha / "references/planning.md").is_file())
             self.assertTrue((alpha / "../beta/SKILL.md").is_file())
 
-    def test_packaged_skills_have_valid_names_and_local_references(self):
-        skills = install.validate_skills(Path(install.__file__).resolve().parent / "skills")
-        self.assertGreaterEqual(len(skills), 2)
+    def test_real_checkout_installs_every_local_and_manifest_skill(self):
+        root = Path(install.__file__).resolve().parent
+        skills, _ = install.load_install_skills(root)
+        manifest = json.loads((root / install.MANIFEST_NAME).read_text(encoding="utf-8"))
+        expected = {path.name for path in (root / "skills").iterdir() if path.is_dir()}
+        expected |= {Path(relative).name for relative in manifest["upstream"]["skills"]}
+        self.assertEqual({skill.name for skill in skills}, expected)
 
     def test_load_install_skills_combines_local_and_upstream(self):
         skills, roots = install.load_install_skills(self.skills.parent)
@@ -294,11 +305,33 @@ class InstallerTests(unittest.TestCase):
         )
 
         self.assertEqual(stale, [managed])
-        install.remove_stale_managed_skill_links(stale)
+        install.apply_install([], self.home, stale)
         self.assertFalse(managed.is_symlink())
         self.assertTrue(unrelated.is_symlink())
         self.assertTrue(regular.is_dir())
         self.assertEqual((regular / "keep.txt").read_text(), "keep")
+
+    def test_symlinked_retired_root_is_not_followed_into_a_live_root(self):
+        live = self.home / ".agents/skills"
+        live.mkdir(parents=True)
+        (live / "alpha").symlink_to(self.skills / "alpha", target_is_directory=True)
+        retired = self.home / ".codex/skills"
+        retired.parent.mkdir(parents=True)
+        retired.symlink_to(live, target_is_directory=True)
+
+        stale = install.find_stale_managed_skill_links(self.home, self.skills, {"alpha", "beta"})
+
+        self.assertEqual(stale, [])
+
+    def test_stale_removal_that_breaks_a_planned_link_rolls_back(self):
+        actions = self.actions()
+        install.apply_install(actions, self.home)
+        planned = self.home / ".claude/skills/alpha"
+
+        with self.assertRaises(install.InstallError):
+            install.apply_install(self.actions(), self.home, [planned])
+
+        self.assertEqual(planned.resolve(), self.skills / "alpha")
 
     def test_managed_skill_source_move_is_retargeted(self):
         destination = self.home / ".claude/skills/alpha"
@@ -726,9 +759,9 @@ class InstallerTests(unittest.TestCase):
     def test_plan_only_touches_selected_tools(self):
         skills, roots = install.load_install_skills(self.skills.parent)
         tools = install.select_tools("claude", self.home)
-        with patch.object(install, "__file__", str(self.skills.parent / "install.py")):
-            actions = install.plan_install_sources(
-                skills, self.home, adopt_identical=False, managed_skill_roots=roots, tools=tools)
+        actions = install.plan_install_sources(
+            skills, self.home, adopt_identical=False, managed_skill_roots=roots, tools=tools,
+            repository_root=self.skills.parent)
         destinations = {a.destination for a in actions}
         self.assertIn(self.home / ".claude/skills/alpha", destinations)
         self.assertIn(self.home / ".claude/CLAUDE.md", destinations)
@@ -793,7 +826,7 @@ class InstallerTests(unittest.TestCase):
 
     def test_packaged_manual_only_skills_are_manual_in_both_tools(self):
         root = Path(install.__file__).resolve().parent / "skills"
-        for name in ("challenge", "cleanup", "design", "review"):
+        for name in ("challenge", "cleanup", "design", "report", "review"):
             text = (root / name / "SKILL.md").read_text()
             self.assertRegex(text, r"(?m)^disable-model-invocation:\s*true\s*$", name)
 
