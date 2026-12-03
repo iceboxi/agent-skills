@@ -836,6 +836,12 @@ class InstallerTests(unittest.TestCase):
         self.assertNotRegex((root / "SKILL.md").read_text(), r"(?m)^disable-model-invocation:\s*true\s*$")
         self.assertRegex((root / "agents/openai.yaml").read_text(), r"(?m)^\s*allow_implicit_invocation:\s*true\s*$")
 
+    def test_packaged_herdr_review_skill_is_model_invocable_in_both_tools(self):
+        # Natural-language requests mentioning Herdr + review must trigger herdr-review directly.
+        root = Path(install.__file__).resolve().parent / "skills" / "herdr-review"
+        self.assertNotRegex((root / "SKILL.md").read_text(), r"(?m)^disable-model-invocation:\s*true\s*$")
+        self.assertRegex((root / "agents/openai.yaml").read_text(), r"(?m)^\s*allow_implicit_invocation:\s*true\s*$")
+
 
 if __name__ == "__main__":
     unittest.main()

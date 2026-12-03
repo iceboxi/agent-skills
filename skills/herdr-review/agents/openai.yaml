@@ -1,0 +1,6 @@
+interface:
+  display_name: "Herdr Review"
+  short_description: "Run an independent review in a separate Herdr agent pane and converge findings"
+  default_prompt: "使用 $herdr-review：透過 Herdr 開啟獨立的 CLI agent pane 進行 code diff、spec 或 design 審查，依報告判斷修正直到收斂後自動關閉審查 pane。"
+policy:
+  allow_implicit_invocation: true
