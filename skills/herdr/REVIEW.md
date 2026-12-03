@@ -86,5 +86,5 @@
 
 1. 流程結束（已收斂或達 3 輪上限交給使用者裁決）時，僅關閉本次第 3 節建立的 pane：
    `herdr pane close <reviewer-pane-id>`
-   只有當 reviewer 處於 `blocked` 等待使用者操作，或使用者明確要求保留時，才留下該 pane；絕不關閉非本次流程建立的 pane。
+   流程中途停下交由使用者處理時（reviewer `blocked`、第 4 節的 `idle` 停止、`review` 回傳 `BLOCKED`），或使用者明確要求保留時，留下該 pane；絕不關閉非本次流程建立的 pane。
 2. 向使用者回報摘要：使用的 CLI 與 model、執行輪數、最終結論與收斂狀態、已修正項目與反駁項目（附證據）、待裁決事項（若有），以及 `/tmp/herdr-review/<run-id>/` 下的報告檔路徑供查閱。
