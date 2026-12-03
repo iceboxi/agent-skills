@@ -13,4 +13,4 @@ description: Control Herdr, a terminal multiplexer for coding agents. Use only w
 
 `herdr` 不在 PATH、`herdr --skill` 執行失敗或輸出為空時，回報這台機器沒有可用的 Herdr 並停止。
 
-若使用者的目的是透過 Herdr 啟動另一個 agent 進行獨立的 code diff、spec 或 design 審查／challenge，完成上述步驟後再讀取 [REVIEW.md](REVIEW.md) 並依其審查與收斂流程執行。
+若使用者的目的是透過 Herdr 啟動另一個 agent 進行獨立審查（如 diff、spec、ticket、design 或對話結論），完成上述步驟後再讀取 [REVIEW.md](REVIEW.md) 並依其審查與收斂流程執行。
