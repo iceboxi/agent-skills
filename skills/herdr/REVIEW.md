@@ -1,18 +1,10 @@
----
-name: herdr-review
-description: "Run an independent code-diff, spec, or design review in a separate Herdr agent pane and converge findings until resolved. Prefer this over the generic herdr skill whenever the user asks to use Herdr to review, audit, or challenge code, a diff, a spec, or a design with another CLI agent or model (e.g. '找 herdr agy 審核', 'herdr claude opus review'). Do not use when the user did not mention Herdr or herdr-review. Requires HERDR_ENV=1."
----
-
 # Herdr Independent Review
 
 透過 Herdr 開啟獨立的 CLI agent pane 進行 code diff、spec 或 design 審查，依報告獨立查證並修正直到收斂，完成後自動關閉審查 pane。
 
-## 1. Verify Herdr environment & load current Herdr CLI docs
+前提：已依 `SKILL.md` 驗證 `HERDR_ENV=1` 並讀完本機 `herdr --skill`（若本 session 尚未執行，請先執行）。
 
-1. 執行 `test "${HERDR_ENV:-}" = 1`。失敗代表不在 Herdr 管理的 pane 內：回報這點並停止。
-2. 執行 `herdr --skill` 並讀完全部輸出（被截斷時分段補讀），作為 Herdr 指令語法與安全規則的唯一準則。
-
-## 2. Parse reviewer target & pin review subject
+## 1. Parse reviewer target & pin review subject
 
 1. **解析審查 CLI（`--kind`）與 model / effort**：
    - 從使用者指示解析目標 CLI（例如 `agy`、`claude`、`codex`、`gemini`）與選用的 model / effort（例如 `Neon`、`opus`）。
@@ -29,7 +21,7 @@ description: "Run an independent code-diff, spec, or design review in a separate
    - `codex` / `cursor`：`~/.agents/skills/<mode>/SKILL.md`
    - 若上述路徑不存在，檢查本機已安裝目錄確認實際路徑；找不到時回報並停止。
 
-## 3. Prepare `/tmp/herdr-review/<run-id>/` and write Round-1 brief
+## 2. Prepare `/tmp/herdr-review/<run-id>/` and write Round-1 brief
 
 所有暫存檔只放在 `/tmp/herdr-review/<run-id>/`（`<run-id>` 由時間戳記加上隨機碼或 PID 組成），絕不在專案目錄內建立任何暫存審查檔。
 
@@ -49,7 +41,7 @@ description: "Run an independent code-diff, spec, or design review in a separate
 
 **防偏見洩漏原則**：只傳遞客觀路徑、git ref 與使用者限制條件；維持 reviewer 的資訊隔離，作者對話中的推論、辯護理由與未寫入 artifact 的說明一律不放進 brief。
 
-## 4. Launch isolated reviewer pane & send short pointer prompt
+## 3. Launch isolated reviewer pane & send short pointer prompt
 
 1. 檢查呼叫端版面：`herdr pane layout --pane "$HERDR_PANE_ID"`，依比例向右或向下分割 sibling pane，保留 `$PWD` 與目前焦點：
    `herdr pane split --current --direction <right|down> --cwd "$PWD" --no-focus`
@@ -62,7 +54,7 @@ description: "Run an independent code-diff, spec, or design review in a separate
 
 此做法避免將長篇多行內容直接貼入互動式 TUI 或污染終端輸出、防止完成標記提前出現在輸入回顯中，也避免 Antigravity / Grok 在內部 subagent 尚未完成時因畫面 `idle` 導致誤判結束。
 
-## 5. Wait on sentinel & read report
+## 4. Wait on sentinel & read report
 
 1. 只以組裝後的唯一完成標記等待結束（不使用 `herdr agent prompt --wait` 或 `herdr agent wait` 當成完成依據）：
    `herdr pane wait-output <reviewer-pane-id> --match "HERDR_REVIEW:DONE:<run-id>:r1" --source recent-unwrapped --timeout 600000`
@@ -72,7 +64,7 @@ description: "Run an independent code-diff, spec, or design review in a separate
 3. 匹配到標記後，**先檢查 `/tmp/herdr-review/<run-id>/r1.done` 與 `/tmp/herdr-review/<run-id>/r1-report.md` 兩者是否皆已存在**，再讀取 `r1-report.md`：
    - 若任一檔案尚未出現：先執行 `herdr agent get <name>` 與 `herdr agent read <name> --source recent-unwrapped --lines 120` 確認狀態。若 reviewer 仍在運作或尚未產出最終報告（代表先前為提早誤命中），**不要送 prompt 打斷它**，繼續等待兩檔寫出或直到逾時／`blocked`。只有在確認 reviewer 已於終端輸出完成報告並回到 `idle`、僅漏寫檔案時，才送出一次提醒請它補寫 `r1-report.md` 與 `r1.done`。
 
-## 6. Evaluate findings, act, and converge (max 3 rounds)
+## 5. Evaluate findings, act, and converge (max 3 rounds)
 
 1. 逐條獨立查證報告內容（對照原始碼、tests 或 spec），不盲從誤報：
    - 成立的 `BLOCKING` 或實質問題：從根因修正並執行對應驗證。
@@ -84,9 +76,9 @@ description: "Run an independent code-diff, spec, or design review in a separate
    - **下一輪複審**（目前輪數 `< 3`，且仍有未解 `BLOCKING` 或 `review` 回傳 `REVISE`）：寫出 `/tmp/herdr-review/<run-id>/r<k+1>-brief.md`，附上更新後的 diff / 檔案參考、逐條處置摘要（已修正附 `file:line` 與驗證結果，或附反證駁回），並沿用相同的不寫出完整字面標記契約，指定新輸出檔 `r<k+1>-report.md`、完成檔 `r<k+1>.done` 與組裝標記（`HERDR_REVIEW`、`DONE`、`<run-id>`、`r<k+1>` 以 `:` 串接）；用同一位 reviewer agent 送出單行短指令，並等待新標記與 `.done`／報告檔。
    - **達 3 輪上限**：第 3 輪結束仍有 blocking 分歧時立即停止，將爭議點與雙方證據交由使用者裁決。
 
-## 7. Close reviewer pane & report summary
+## 6. Close reviewer pane & report summary
 
-1. 流程結束（已收斂或達 3 輪上限交給使用者裁決）時，僅關閉本次 Step 4 建立的 pane：
+1. 流程結束（已收斂或達 3 輪上限交給使用者裁決）時，僅關閉本次第 3 節建立的 pane：
    `herdr pane close <reviewer-pane-id>`
    只有當 reviewer 處於 `blocked` 等待使用者操作，或使用者明確要求保留時，才留下該 pane；絕不關閉非本次流程建立的 pane。
 2. 向使用者回報摘要：使用的 CLI 與 model、執行輪數、最終結論與收斂狀態、已修正項目與反駁項目（附證據）、待裁決事項（若有），以及 `/tmp/herdr-review/<run-id>/` 下的報告檔路徑供查閱。

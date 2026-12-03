@@ -3,7 +3,7 @@
 個人的跨裝置 agent engineering environment。這個 repository 以 Matt Pocock skills 作為 pinned upstream base，只保留真正不同的 local documentation / optional critique abilities 與少量 global overlay。
 
 - Matt Pocock skills = generic engineering workflow base
-- local skills = 獨立 Design Doc artifact / 選用 critique / 手動 cleanup / 手動 HTML report / herdr pointer 與 herdr-review launcher
+- local skills = 獨立 Design Doc artifact / 選用 critique / 手動 cleanup / 手動 HTML report / herdr pointer（含獨立審查流程）
 - `instructions/common.md` = 輕量 workflow / Apple-platform overlay
 - `skills-manifest.json` = 決定哪些 upstream skills 會被安裝
 - Git submodule gitlink = upstream 版本唯一 pin
@@ -30,8 +30,7 @@ Our local skills
 ├─ review       # manual independent assessment
 ├─ cleanup      # manual .scratch working-artifact cleanup
 ├─ report       # manual HTML report from a bundled template
-├─ herdr        # pointer to the installed herdr binary's bundled skill
-└─ herdr-review # independent review & convergence in a separate Herdr pane
+└─ herdr        # pointer to the installed herdr binary's bundled skill (+ REVIEW.md)
 
 Lightweight overlay
 └─ instructions/common.md
@@ -121,7 +120,6 @@ skills/review/
 skills/cleanup/
 skills/report/
 skills/herdr/
-skills/herdr-review/
 ~~~
 
 Upstream skills：
@@ -289,9 +287,7 @@ SKILL.md frontmatter          disable-model-invocation: true      # Claude Code
 agents/openai.yaml            policy.allow_implicit_invocation: false   # Codex
 ```
 
-`herdr` 刻意設為可由 model 觸發：另一個 agent 透過 Herdr 送來的 prompt，必須能讓接收端自行載入這個 skill。frontmatter description 沿用 herdr 官方 skill 的觸發條件（使用者明確提到 Herdr 才觸發），所以派工 prompt 要寫明「用 Herdr」；herdr 改了觸發條件時要手動同步。它只是 pointer，內文要求 agent 執行 `herdr --skill`，讓指令與每台機器安裝的 herdr 版本一致。不要再用 `npx skills add herdrdev/herdr` 裝同名 skill：installer 遇到非本 repo 管理的同名項目會停止；已經用 npx 裝過的機器，先移除各 agent skills 目錄下 npx 裝的 `herdr`，再執行 `./agent-skills install`。
-
-`herdr-review` 同樣刻意設為可由 model 觸發（`allow_implicit_invocation: true`、不設 `disable-model-invocation: true`），讓提到透過 Herdr 找另一個 agent / model 審查的自然語言請求直接命中；若 agent 先進入 `herdr`，`skills/herdr/SKILL.md` 亦保留導向指標轉入 `herdr-review`。
+`herdr` 刻意設為可由 model 觸發：另一個 agent 透過 Herdr 送來的 prompt，必須能讓接收端自行載入這個 skill。frontmatter description 沿用 herdr 官方 skill 的觸發條件（使用者明確提到 Herdr 才觸發），所以派工 prompt 要寫明「用 Herdr」；herdr 改了觸發條件時要手動同步。它只是 pointer，內文要求 agent 執行 `herdr --skill`，讓指令與每台機器安裝的 herdr 版本一致；若需求是透過 Herdr 開獨立 pane 進行審查／challenge，才由內文按需導向同目錄的 `REVIEW.md`。不要再用 `npx skills add herdrdev/herdr` 裝同名 skill：installer 遇到非本 repo 管理的同名項目會停止；已經用 npx 裝過的機器，先移除各 agent skills 目錄下 npx 裝的 `herdr`，再執行 `./agent-skills install`。
 
 ## Project bootstrap and trackers
 
