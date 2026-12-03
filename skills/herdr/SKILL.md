@@ -9,7 +9,7 @@ description: Control Herdr, a terminal multiplexer for coding agents. Use only w
 
 1. 執行 `test "${HERDR_ENV:-}" = 1`。失敗代表不在 Herdr 管理的 pane 內：回報這點並停止。
 2. 執行 `herdr --skill` 並讀完全部輸出。shell tool 截斷輸出時，分段補讀，例如 `herdr --skill | sed -n '100,220p'`。
-3. 把印出的內容當成本 skill 的完整指令照做。
+3. 以印出的內容作為所有 Herdr 操作指令的唯一準則。
 
 `herdr` 不在 PATH、`herdr --skill` 執行失敗或輸出為空時，回報這台機器沒有可用的 Herdr 並停止。
 

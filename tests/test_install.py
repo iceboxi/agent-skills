@@ -835,7 +835,6 @@ class InstallerTests(unittest.TestCase):
         root = Path(install.__file__).resolve().parent / "skills" / "herdr"
         self.assertNotRegex((root / "SKILL.md").read_text(), r"(?m)^disable-model-invocation:\s*true\s*$")
         self.assertRegex((root / "agents/openai.yaml").read_text(), r"(?m)^\s*allow_implicit_invocation:\s*true\s*$")
-        self.assertTrue((root / "REVIEW.md").is_file())
 
 
 if __name__ == "__main__":

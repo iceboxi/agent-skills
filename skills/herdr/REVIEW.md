@@ -48,7 +48,7 @@
    從 JSON 回應解析 `.result.pane.pane_id` 作為 `<reviewer-pane-id>`。
 2. 以唯一名稱（符合 `[a-z][a-z0-9_-]{0,31}`，例如 `review-<short-id>`）啟動 reviewer：
    `herdr agent start <name> --kind <kind> --pane <reviewer-pane-id> [-- <model-flags...>]`
-   - 若回傳 `agent_not_ready`（例如首次開啟資料夾的信任確認對話框）：先執行 `herdr agent read <name> --source recent-unwrapped --lines 80`，保留該 pane 開啟並回報對話框內容給使用者處理；待使用者確認後，執行 `herdr agent wait <name> --until idle` 等候進入 `idle`，才進行下一步。
+   - 若回傳 `agent_not_ready`（例如首次開啟資料夾的信任確認對話框）：先執行 `herdr agent read <name> --source recent-unwrapped --lines 80`，保留該 pane 開啟並回報對話框內容給使用者處理；待使用者確認後，執行 `herdr agent wait <name> --until idle --timeout 300000` 等候進入 `idle` 才進行下一步（若逾時仍未就緒則回報使用者並停止）。
 3. **不加 `--wait`**，只送出單行短指令讓 reviewer 去讀 brief 檔：
    `herdr agent prompt <name> "Read /tmp/herdr-review/<run-id>/r1-brief.md and follow every instruction."`
 
@@ -62,7 +62,11 @@
    - 狀態為 `blocked`（權限確認或提問對話框）：暫停流程、保留該 pane 開啟，回報 pane ID 與對話內容給使用者處理；絕不盲目重送 prompt。
    - 仍在正常執行中：可再等一次或回報進度給使用者決定。
 3. 匹配到標記後，**先檢查 `/tmp/herdr-review/<run-id>/r1.done` 與 `/tmp/herdr-review/<run-id>/r1-report.md` 兩者是否皆已存在**，再讀取 `r1-report.md`：
-   - 若任一檔案尚未出現：先執行 `herdr agent get <name>` 與 `herdr agent read <name> --source recent-unwrapped --lines 120` 確認狀態。若 reviewer 仍在運作或尚未產出最終報告（代表先前為提早誤命中），**不要送 prompt 打斷它**，繼續等待兩檔寫出或直到逾時／`blocked`。只有在確認 reviewer 已於終端輸出完成報告並回到 `idle`、僅漏寫檔案時，才送出一次提醒請它補寫 `r1-report.md` 與 `r1.done`。
+   - 若任一檔案尚未出現，代表先前可能為提早誤命中。**不要重跑同一個 `herdr pane wait-output --match`（畫面已存在該字樣會立刻再次命中而空轉）**，改先執行 `herdr agent get <name>` 與 `herdr agent read <name> --source recent-unwrapped --lines 120` 依狀態處理：
+     - `blocked`：暫停流程、保留該 pane 開啟，回報 pane ID 與對話內容給使用者處理。
+     - `working`：改用 `herdr agent wait <name> --timeout 300000` 等候下次狀態切換，喚醒後再重查 `r1.done` 與 `r1-report.md`。
+     - `idle` 但畫面顯示內部 subagent 或工具工作仍在進行：**不要送 prompt 打斷它**；改以有上限的檔案等待檢查 `r1.done`（優先使用原生 timer／排程工具，或於剩餘 timeout 內定期檢查 `r1.done` 與 `herdr agent get <name>` 是否轉為 `blocked`），直到兩檔出現、進入 `blocked` 或逾時。
+     - 只有在畫面確認最終報告已輸出且 reviewer 回到 `idle`、僅漏寫檔案時，才送出一次簡短提醒請它補寫 `r1-report.md` 與 `r1.done`。
 
 ## 5. Evaluate findings, act, and converge (max 3 rounds)
 
