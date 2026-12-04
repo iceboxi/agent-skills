@@ -287,7 +287,7 @@ SKILL.md frontmatter          disable-model-invocation: true      # Claude Code
 agents/openai.yaml            policy.allow_implicit_invocation: false   # Codex
 ```
 
-`herdr` 刻意設為可由 model 觸發：另一個 agent 透過 Herdr 送來的 prompt，必須能讓接收端自行載入這個 skill。frontmatter description 沿用 herdr 官方 skill 的觸發條件（使用者明確提到 Herdr 才觸發），所以派工 prompt 要寫明「用 Herdr」；herdr 改了觸發條件時要手動同步。它只是 pointer，內文要求 agent 執行 `herdr --skill`，讓指令與每台機器安裝的 herdr 版本一致；若需求是透過 Herdr 開獨立 pane 進行審查／challenge，才由內文按需導向同目錄的 `REVIEW.md`。不要再用 `npx skills add herdrdev/herdr` 裝同名 skill：installer 遇到非本 repo 管理的同名項目會停止；已經用 npx 裝過的機器，先移除各 agent skills 目錄下 npx 裝的 `herdr`，再執行 `./agent-skills install`。
+`herdr` 刻意設為可由 model 觸發：另一個 agent 透過 Herdr 送來的 prompt，必須能讓接收端自行載入這個 skill。frontmatter description 沿用 herdr 官方 skill 的觸發條件（使用者明確提到 Herdr 才觸發），所以派工 prompt 要寫明「用 Herdr」；herdr 改了觸發條件時要手動同步。它只是 pointer，內文要求 agent 執行 `herdr --skill`，讓指令與每台機器安裝的 herdr 版本一致；若需求是透過 Herdr 開獨立 pane 進行獨立審查，才由內文按需導向同目錄的 `REVIEW.md`。不要再用 `npx skills add herdrdev/herdr` 裝同名 skill：installer 遇到非本 repo 管理的同名項目會停止；已經用 npx 裝過的機器，先移除各 agent skills 目錄下 npx 裝的 `herdr`，再執行 `./agent-skills install`。
 
 ## Project bootstrap and trackers
 
