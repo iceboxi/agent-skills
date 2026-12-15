@@ -1,6 +1,0 @@
-interface:
-  display_name: "Independent Technical Review"
-  short_description: "Accept or reject a technical baseline using independent evidence"
-  default_prompt: "使用 $review 獨立審查這份既有的 design 或 implementation spec，給出 acceptance verdict。"
-policy:
-  allow_implicit_invocation: false
