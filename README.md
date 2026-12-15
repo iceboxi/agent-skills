@@ -1,9 +1,9 @@
 # Agent Environment
 
-個人的跨裝置 agent engineering environment。這個 repository 以 Matt Pocock skills 作為 pinned upstream base，只保留真正不同的 local documentation / optional critique abilities 與少量 global overlay。
+個人的跨裝置 agent engineering environment。這個 repository 以 Matt Pocock skills 作為 pinned upstream base，只保留真正不同的 local documentation / maintenance abilities 與少量 global overlay。
 
 - Matt Pocock skills = generic engineering workflow base
-- local skills = 獨立 Design Doc artifact / 選用 critique / 手動 cleanup / 手動 HTML report / herdr pointer（含獨立審查流程）
+- local skills = 獨立 Design Doc artifact / 手動 cleanup / 手動 HTML report / herdr pointer（含獨立審查流程）
 - `instructions/common.md` = 輕量 workflow / Apple-platform overlay
 - `skills-manifest.json` = 決定哪些 upstream skills 會被安裝
 - Git submodule gitlink = upstream 版本唯一 pin
@@ -26,8 +26,6 @@ Matt upstream
 
 Our local skills
 ├─ design       # optional standalone post-spec/post-tickets Design Doc
-├─ challenge    # manual adversarial critique
-├─ review       # manual independent assessment
 ├─ cleanup      # manual .scratch working-artifact cleanup
 ├─ report       # manual HTML report from a bundled template
 └─ herdr        # pointer to the installed herdr binary's bundled skill (+ REVIEW.md)
@@ -70,13 +68,11 @@ grill-with-docs / decisions
                 implement / implement-spec → code-review
 ~~~
 
-小型 single-context 工作可照 upstream 跳過不必要的 ticket 拆分。使用者要求把 spec 拆成多個 phase 時，依 `instructions/common.md` 的 Phased Delivery Overlay：spec 定義每個 phase 的範圍與 exit check，tickets 歸屬到 phase，`implement-spec` 一次落地一個 phase。`design` 則依自己的 skill 規則直接沿用 spec 的 phases。
+小型 single-context 工作可照 upstream 跳過不必要的 ticket 拆分。使用者要求把 spec 拆成多個 phase 時，依 `instructions/common.md` 的 Phased Delivery Overlay：spec 定義每個 phase 的範圍與 exit check，tickets 歸屬到 phase；要逐 phase 落地時用 `implement` 逐張處理該 phase 的 tickets，每個 phase 自己的 branch 與 PR，`implement-spec` 維持 upstream 的整份 spec 一條 integration branch。`design` 則依自己的 skill 規則直接沿用 spec 的 phases。
 
 `design` 把已確立的決策、spec 與工作拆分整理成可獨立閱讀、不露出 ticket 的固定格式 Design Doc，只整理不重新設計；規則見 `skills/design/SKILL.md`。Implementation 仍依 spec 和確認過的工作規劃。
 
 `report` 僅在使用者明確呼叫 `$report` 時執行：把討論完的結果依要求做成 HTML 報告。樣式與檢視模式由 `skills/report/templates/` 裡選定的範本決定，內容只放這次要求需要的。新增範本只要放進一個 HTML 檔，開頭註解寫明版型、模式與驗證方式。
-
-`challenge` 和 `review` 僅在使用者主動呼叫時執行；不自動串接，也不是 implementation 必經的 acceptance gate。
 
 `cleanup` 也僅在使用者明確呼叫 `$cleanup` 時執行：檢查 `.scratch` 工作單位後提出 dry-run 清單，每項刪除或搬移都要另外確認。
 
@@ -105,7 +101,7 @@ GitHub、GitLab、local files 可以依專案分別設定；不同 repository �
 
 ## Temp artifact overrides
 
-Matt upstream 的 artifact 位置原則上不改，只把三種容易找不到的輸出導到 `<repo-root>/.scratch/artifacts/` 底下：`handoff/`、`architecture/`（`improve-codebase-architecture` 的報告）、`research/`（專案沒有既有 research-note convention 時）；完整規則見 `instructions/common.md` 的 Temp Artifact Overlay。Local `report` 輸出到 `.scratch/artifacts/report/`；`design` 沒有專案 convention 時寫在選定計畫的根目錄（常見是 `.scratch/<plan>/`）。
+Matt upstream 的 artifact 位置原則上不改，只把兩種容易找不到的暫存輸出導到 `<repo-root>/.scratch/artifacts/` 底下：`handoff/`、`architecture/`（`improve-codebase-architecture` 的報告）；`research` 依 upstream 沿用專案既有慣例；完整規則見 `instructions/common.md` 的 Temp Artifact Overlay。Local `report` 輸出到 `.scratch/artifacts/report/`；`design` 沒有專案 convention 時寫在選定計畫的根目錄（常見是 `.scratch/<plan>/`）。
 
 `.scratch/artifacts/*` 視為 non-canonical working state，不自動修改 tracked `.gitignore`、也不預設 commit。
 
@@ -115,8 +111,6 @@ Local skills：
 
 ~~~text
 skills/design/
-skills/challenge/
-skills/review/
 skills/cleanup/
 skills/report/
 skills/herdr/
@@ -280,7 +274,7 @@ skills/<name>/agents/openai.yaml
 
 Installer 會驗證 local metadata。Upstream skill 使用 Matt 自己的 `SKILL.md` invocation metadata，不要求我們額外包一份 `agents/openai.yaml`。
 
-手動呼叫限定（`challenge`、`cleanup`、`design`、`report`、`review`）必須兩邊同時設定，installer 會驗證兩者一致：
+手動呼叫限定（`cleanup`、`design`、`report`）必須兩邊同時設定，installer 會驗證兩者一致：
 
 ```
 SKILL.md frontmatter          disable-model-invocation: true      # Claude Code
@@ -306,7 +300,7 @@ Matt 的 `setup-matt-pocock-skills` 也會被安裝。它目前支援 GitHub、G
 Upstream generic engineering discipline
     → mattpocock/skills submodule
 
-Our local skills (Design Doc / critique / cleanup / report)
+Our local skills (Design Doc / cleanup / report)
     → skills/
 
 Herdr control instructions
