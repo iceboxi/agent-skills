@@ -28,7 +28,8 @@ Our local skills
 ├─ design       # optional standalone post-spec/post-tickets Design Doc
 ├─ cleanup      # manual .scratch working-artifact cleanup
 ├─ report       # manual HTML report from a bundled template
-└─ herdr        # pointer to the installed herdr binary's bundled skill (+ REVIEW.md)
+├─ herdr        # pointer to the installed herdr binary's bundled skill (+ REVIEW.md)
+└─ app-store-release  # what fastlane / the ASC API key can and cannot do, support pages, traps
 
 Lightweight overlay
 └─ instructions/common.md
@@ -76,6 +77,8 @@ grill-with-docs / decisions
 
 `cleanup` 也僅在使用者明確呼叫 `$cleanup` 時執行：檢查 `.scratch` 工作單位後提出 dry-run 清單，每項刪除或搬移都要另外確認。
 
+`app-store-release` 由 agent 自行觸發：準備上架、設定 fastlane、建立 app 或內購時，先查它的能力表，分辨哪些能用 fastlane 或 API key 完成、哪些要 Apple ID 或網頁，再沿用現有專案的 fastlane 設定。支援與隱私權頁面的放法也在這裡。
+
 Repository current-state inspection 不再是獨立 skill；各 workflow 直接依需要讀 code/tests。Design Doc 沒有 maintenance mode：來源變動後用 `design` clean room 重新生成；小幅修正直接編輯文件。
 
 `prototype`、`tdd`、`wayfinder` 直接使用 upstream 版本；Apple/legacy/architecture-specific 差異由 `instructions/common.md` 補充，不維護 local fork。
@@ -114,6 +117,7 @@ skills/design/
 skills/cleanup/
 skills/report/
 skills/herdr/
+skills/app-store-release/
 ~~~
 
 Upstream skills：

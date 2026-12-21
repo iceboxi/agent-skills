@@ -1,0 +1,6 @@
+interface:
+  display_name: "App Store Release"
+  short_description: "Ship iOS apps with fastlane and the App Store Connect API"
+  default_prompt: "使用 $app-store-release：依能力表判斷哪些上架工作能用 fastlane 或 API key 完成、哪些要 Apple ID 或網頁，並沿用現有專案的 fastlane 設定。"
+policy:
+  allow_implicit_invocation: true
