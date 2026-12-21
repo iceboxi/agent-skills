@@ -5,7 +5,7 @@ description: App Store release for the user's iOS apps: what fastlane and the Ap
 
 # App Store 上架
 
-使用者的 iOS 專案都用 fastlane 上架，App Store Connect 的認證用 API key。下面的能力表在 2026-12-21 對照過 Apple 的 OpenAPI 規格 4.6.1（<https://developer.apple.com/sample-code/app-store-connect/app-store-connect-openapi-specification.zip>）和 fastlane 2.239.0 原始碼。說某件事「做不到」之前，先下載規格檔查 `paths`，不要憑印象回答。
+使用者的 iOS 專案都用 fastlane 上架，App Store Connect 的認證用 API key。下面的能力表在 2026-12-21 對照過 Apple 的 OpenAPI 規格 4.6.1（<https://developer.apple.com/sample-code/app-store-connect/app-store-connect-openapi-specification.zip>）和 fastlane 2.243.0 原始碼。公開規格會落後線上 API（Duo 截圖類型就是例子），所以說某件事「做不到」之前，三處都要查：最新的規格檔、GitHub 上最新的 fastlane 原始碼、對已上架的 app 用唯讀 GET 試（例如 `filter[screenshotDisplayType]=<類型>` 查得到現有的組）。
 
 ## 先抄現成的設定
 
@@ -26,7 +26,8 @@ description: App Store release for the user's iOS apps: what fastlane and the Ap
 | Game Center 成就、排行榜 | API key：PriceCuter 的 `game_center.rb` |
 | 上傳 build | API key：`xcodebuild archive`／`-exportArchive` 加上 `upload_to_testflight` |
 | App 隱私問卷 | **Apple ID 或網頁**：公開 API 沒有 data usage。`upload_app_privacy_details_to_app_store` 用 Apple ID 登入 |
-| iPhone Duo 截圖 | **網頁**：API 的 `ScreenshotDisplayType` 沒有 Duo |
+| iPhone Duo 截圖 | API key：`APP_IPHONE_DUO`（公開規格 4.6.1 沒列，線上 API 有）。deliver 從 fastlane 2.241.1 起依尺寸對應，內外螢幕放同一組 |
+| Vision Pro 上架與否 | **網頁**：相容的 iPhone／iPad app 預設會在 Vision Pro 上架。公開 API 只有 TestFlight 群組的 `iosBuildsAvailableForAppleVision`。在 Vision Pro 上前鏡頭只拍得到 Persona、Core Motion 不能用，依賴它們的 app 要在網頁關掉 |
 | 付費 App 協議、稅務、銀行 | **網頁** |
 | 送審 | 由使用者在網頁上選 build 並送審；lane 都設 `submit_for_review: false` |
 
@@ -35,14 +36,14 @@ description: App Store release for the user's iOS apps: what fastlane and the Ap
 ## 認證與執行
 
 - API key 放在各專案的 `fastlane/.env`（`ASC_KEY_ID`、`ASC_ISSUER_ID`、`ASC_KEY_PATH`，已 gitignore），新專案從 PriceCuter 或 NovelReader 複製。不要印出值，也不要自己去找 `.p8` 檔。
-- 用 mise 的 fastlane：`~/.local/share/mise/installs/ruby/3.4.7/bin/fastlane`。`bundle exec fastlane` 會因為 `multi_json` 失敗。自己跑 Ruby 時加 `env -u BUNDLE_GEMFILE -u BUNDLE_BIN_PATH -u RUBYOPT`。
+- 用 mise 的 fastlane：`~/.local/share/mise/installs/ruby/3.4.7/bin/fastlane`，版本至少 2.241.1（Duo 截圖），Fastfile 開頭寫 `min_fastlane_version("2.241.1")`。`bundle exec fastlane` 會因為 `multi_json` 失敗。自己跑 Ruby 時加 `env -u BUNDLE_GEMFILE -u BUNDLE_BIN_PATH -u RUBYOPT`。
 - 直接呼叫 API 時用 spaceship 的 client（`Spaceship::ConnectAPI.client.tunes_request_client`）。NovelReader 用 Ruby `Net::HTTP` 時遇過 `certificate verify failed (unable to get certificate CRL)`，那時改用 curl（加 `-g`，因為 URL 有方括號）。
 
 ## 陷阱
 
 - **gym 開不了 Xcode 27 的專案**：`project.xcproj` 是 JSON，xcodeproj gem 讀不了。archive 和 export 直接呼叫 `xcodebuild`，build 號只從命令列帶，不寫回專案。
 - **上傳成功卻回報失敗**：altool 印出 `ERROR:` 時，`upload_to_testflight` 就判定失敗，即使同一段輸出寫著 `UPLOAD SUCCEEDED`。重跑之前先用 API 確認 build 有沒有上去（要等 2–7 分鐘），同一個 build 號重傳會被拒絕。
-- **截圖會被整批刪掉**：`overwrite_screenshots: true` 會刪除該語言的所有截圖組，包括在網頁上傳的 Duo 和 Watch。網頁上傳的組要在 deliver 之後再傳，或改成只刪要更新的組，再用 `overwrite_screenshots: false`。
+- **截圖會被整批刪掉**：`overwrite_screenshots: true` 會刪除該語言的所有截圖組，包括在網頁上傳的。每一組都放進 `fastlane/screenshots/`，或改用 `overwrite_screenshots: false` 只補新的組。deliver 依檔名排序，編號超過 9 張要補零（`01`…`10`）。
 - **新的 extension 或 App Group**：帶 API key 的 `-allowProvisioningUpdates` 註冊不了新的 bundle ID 或 App Group。先用 Xcode 登入的 Apple ID（不帶 key）跑一次 Release build。
 - **憑證換新**：Apple Development 憑證每年到期。換新後，team profile 不含新憑證，archive 會失敗；帶 key 跑一次 `-allowProvisioningUpdates` build 就會重產。
 
