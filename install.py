@@ -187,11 +187,29 @@ def _validate_skill(
     return skill
 
 
+def _checkout_entry_names(root: Path) -> set[str]:
+    command = ["git", "-C", str(root), "ls-files", "--cached", "--others", "--exclude-standard", "-z"]
+    try:
+        listing = subprocess.run(command, check=True, capture_output=True).stdout
+    except OSError as error:
+        raise InstallError(f"git is required to list local skills: {error}") from error
+    except subprocess.CalledProcessError as error:
+        detail = error.stderr.decode(errors="replace").strip()
+        raise InstallError(f"Local skills must be in a git checkout: {root}\n{detail}") from error
+    return {path.split("/", 1)[0] for path in listing.decode().split("\0") if path}
+
+
 def validate_skills(skills_root: Path) -> list[Path]:
     """Validate locally-owned skills. Kept as a public helper for tests and tooling."""
     if not skills_root.is_dir():
         raise InstallError(f"Missing skills directory: {skills_root}")
-    skills = sorted(path for path in skills_root.iterdir() if path.is_dir() or path.is_symlink())
+    # Pulling a skill's deletion leaves its directory behind while it still holds ignored files
+    # such as .DS_Store, so a directory counts only when git keeps something in it.
+    checkout_names = _checkout_entry_names(skills_root)
+    skills = sorted(
+        path for path in skills_root.iterdir()
+        if (path.is_dir() or path.is_symlink()) and path.name in checkout_names
+    )
     if not skills:
         raise InstallError("No local skills found.")
     return [_validate_skill(skill, skills_root, require_metadata=True) for skill in skills]

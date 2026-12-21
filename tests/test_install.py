@@ -1,7 +1,9 @@
 import contextlib
 import io
 import json
+import os
 import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -23,6 +25,7 @@ class InstallerTests(unittest.TestCase):
         self.skills = self.root / "checkout" / "skills"
         (self.skills / "alpha/references").mkdir(parents=True)
         (self.skills / "beta").mkdir()
+        subprocess.run(["git", "init", "-q", str(self.skills.parent)], check=True)
         self.upstream = self.skills.parent / "upstream/mattpocock-skills"
         upstream_skill = self.upstream / "skills/engineering/gamma"
         upstream_skill.mkdir(parents=True)
@@ -116,7 +119,7 @@ class InstallerTests(unittest.TestCase):
         root = Path(install.__file__).resolve().parent
         skills, _ = install.load_install_skills(root)
         manifest = json.loads((root / install.MANIFEST_NAME).read_text(encoding="utf-8"))
-        expected = {path.name for path in (root / "skills").iterdir() if path.is_dir()}
+        expected = {path.parent.name for path in (root / "skills").glob("*/SKILL.md")}
         expected |= {Path(relative).name for relative in manifest["upstream"]["skills"]}
         self.assertEqual({skill.name for skill in skills}, expected)
 
@@ -124,6 +127,30 @@ class InstallerTests(unittest.TestCase):
         skills, roots = install.load_install_skills(self.skills.parent)
         self.assertEqual([skill.name for skill in skills], ["alpha", "beta", "gamma"])
         self.assertEqual(roots, [self.skills, self.upstream])
+
+    def test_removed_skill_directory_holding_only_ignored_files_is_not_a_skill(self):
+        (self.skills.parent / ".gitignore").write_text(".DS_Store\n__pycache__/\n")
+        retired = self.skills / "retired"
+        (retired / "__pycache__").mkdir(parents=True)
+        (retired / ".DS_Store").write_bytes(b"\0")
+        (retired / "__pycache__/tool.cpython-313.pyc").write_bytes(b"\0")
+        self.assertEqual([skill.name for skill in install.validate_skills(self.skills)], ["alpha", "beta"])
+
+    def test_skill_directory_with_unignored_files_but_no_skill_md_is_rejected(self):
+        (self.skills.parent / ".gitignore").write_text(".DS_Store\n")
+        draft = self.skills / "draft"
+        draft.mkdir()
+        (draft / ".DS_Store").write_bytes(b"\0")
+        (draft / "notes.md").write_text("Not a skill yet.\n")
+        with self.assertRaisesRegex(install.InstallError, "Missing SKILL.md"):
+            install.validate_skills(self.skills)
+
+    def test_local_skills_outside_a_git_checkout_are_rejected(self):
+        plain = self.root / "plain/skills"
+        shutil.copytree(self.skills, plain)
+        with patch.dict(os.environ, {"GIT_CEILING_DIRECTORIES": str(self.root)}):
+            with self.assertRaisesRegex(install.InstallError, "git"):
+                install.validate_skills(plain)
 
     def test_upstream_skill_does_not_require_local_openai_metadata(self):
         skills, _ = install.load_install_skills(self.skills.parent)

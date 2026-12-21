@@ -165,7 +165,7 @@ Installer 使用 symlink，不複製 skill files：
 ~/.gemini/GEMINI.md           # Antigravity global rules
 ~~~
 
-`install` 會先跑 tests，再 reconcile，並用同一組 `--home` / `--tools` 驗證剛套用的連結。從舊版升級時，同一 repo 管理的 symlink 可自動 retarget；已移除的 managed skill link 會被清理。舊路徑 `~/.codex/skills`、`~/.cursor/skills`、`~/.gemini/antigravity-cli/skills` 列為 retired root：其中指向本 repo 的 symlink 會在 `install` / `update` 時清理（即使該 skill 名稱仍在 manifest），`verify` 只報告殘留。第三方 symlink、一般檔案及目錄不會刪除；遇到非本 repo 管理的同名項目會停止安裝。
+`install` 會先跑 tests，再 reconcile，並用同一組 `--home` / `--tools` 驗證剛套用的連結。從舊版升級時，同一 repo 管理的 symlink 可自動 retarget；已移除的 managed skill link 會被清理；skill 刪除後只因 `.DS_Store` 等 ignore 檔案而留下的目錄，不算 local skill。舊路徑 `~/.codex/skills`、`~/.cursor/skills`、`~/.gemini/antigravity-cli/skills` 列為 retired root：其中指向本 repo 的 symlink 會在 `install` / `update` 時清理（即使該 skill 名稱仍在 manifest），`verify` 只報告殘留。第三方 symlink、一般檔案及目錄不會刪除；遇到非本 repo 管理的同名項目會停止安裝。
 
 **安裝路徑取捨：** 預設 Codex 與本機 Cursor 共用 `~/.agents/skills`，Claude Code 使用 `~/.claude/skills`，Antigravity 使用 `~/.gemini/config/skills`。Cursor 可能會同時掃描 `~/.claude/skills`；是否去重取決於 CLI 版本，這個策略不保證 Cursor 完全不會重複發現。另外，Cursor Cloud Agents 的個人 Skills 同步可能需要 `~/.cursor/skills`；本預設不涵蓋此情境。遷移前使用 `./agent-skills install --dry-run` 檢查清理計畫。
 
