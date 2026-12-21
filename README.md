@@ -29,7 +29,7 @@ Our local skills
 ├─ cleanup      # manual .scratch working-artifact cleanup
 ├─ report       # manual HTML report from a bundled template
 ├─ herdr        # pointer to the installed herdr binary's bundled skill (+ REVIEW.md)
-└─ app-store-release  # what fastlane / the ASC API key can and cannot do, support pages, traps
+└─ app-store-release  # fastlane templates for a new app, what the ASC API key can and cannot do, traps
 
 Lightweight overlay
 └─ instructions/common.md
@@ -77,7 +77,7 @@ grill-with-docs / decisions
 
 `cleanup` 也僅在使用者明確呼叫 `$cleanup` 時執行：檢查 `.scratch` 工作單位後提出 dry-run 清單，每項刪除或搬移都要另外確認。
 
-`app-store-release` 由 agent 自行觸發：準備上架、設定 fastlane、建立 app 或內購時，先查它的能力表，分辨哪些能用 fastlane 或 API key 完成、哪些要 Apple ID 或網頁，再沿用現有專案的 fastlane 設定。支援與隱私權頁面的放法也在這裡。
+`app-store-release` 由 agent 自行觸發：app 首次上架、還沒有 fastlane，或使用 fastlane 和 App Store Connect API 出問題時使用。之後的改版照各專案在首次上架時寫下的 `docs/release.md`。新專案從 `skills/app-store-release/templates/` 複製 fastlane 設定，API key 與審查聯絡人放在每台電腦一份、repo 之外的 `~/.appstoreconnect/asc.env`。能力表分辨哪些能用 API key 完成、哪些要 Apple ID 或網頁。範本改動後跑 `skills/app-store-release/tests/templates_test.rb`。支援與隱私權頁面的放法也在這裡。
 
 Repository current-state inspection 不再是獨立 skill；各 workflow 直接依需要讀 code/tests。Design Doc 沒有 maintenance mode：來源變動後用 `design` clean room 重新生成；小幅修正直接編輯文件。
 

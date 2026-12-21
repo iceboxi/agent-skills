@@ -1,0 +1,193 @@
+require "dotenv"
+require "tmpdir"
+require File.expand_path("store_setup", __dir__)
+
+# 2.241.1 is the first to map the iPhone Duo screenshot sizes; older versions reject those files.
+min_fastlane_version("2.241.1")
+default_platform(:ios)
+
+# The API key and the App Review contact are the developer's, not the project's: one file outside every repository.
+# Dotenv.load never overwrites, so a variable set by the shell, CI or fastlane/.env wins over this file.
+ASC_ENV = File.expand_path("~/.appstoreconnect/asc.env")
+Dotenv.load(ASC_ENV)
+
+# The Fastfile is evaluated by relative name, so __dir__ is "." while actions resolve relative paths from the repo
+# root: every path handed to an action is built from these absolute ones.
+FASTLANE_DIR = File.expand_path(__dir__)
+ROOT = File.expand_path("..", FASTLANE_DIR)
+
+# Filled in when the project is set up; before_all refuses a value still in <angle brackets>.
+PROJECT = File.join(ROOT, "<App>.xcodeproj")
+SCHEME = "<App>"
+APP_NAME = "<name on the App Store>"
+SKU = "<sku>"
+PRIMARY_LANGUAGE = "en-US"
+APP_PRICE_USD = "0"
+STOREKIT = nil
+EXCLUDED_TERRITORIES = %w[].freeze
+
+platform :ios do
+  before_all do
+    values = { "PROJECT" => PROJECT, "SCHEME" => SCHEME, "APP_NAME" => APP_NAME, "SKU" => SKU,
+               "app_identifier (Appfile)" => CredentialsManager::AppfileConfig.try_fetch_value(:app_identifier).to_s }
+    unfilled = values.select { |_, value| value.include?("<") }.keys
+    UI.user_error!("Fill in #{unfilled.join(', ')}") unless unfilled.empty?
+  end
+
+  desc "Register the bundle id, then create the app in App Store Connect (asks for the Apple ID's password and 2FA)"
+  lane :create_app do
+    Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from(hash: api_key)
+    bundle_id = CredentialsManager::AppfileConfig.try_fetch_value(:app_identifier)
+    if Spaceship::ConnectAPI::BundleId.all(filter: { identifier: bundle_id }).none? { |b| b.identifier == bundle_id }
+      UI.message("Registering #{bundle_id}")
+      Spaceship::ConnectAPI::BundleId.create(name: SCHEME, platform: Spaceship::ConnectAPI::BundleIdPlatform::IOS,
+                                             identifier: bundle_id)
+    end
+    # The App Store Connect API cannot create apps (/v1/apps has no POST), so produce signs in with the Apple ID.
+    produce(
+      username: asc_env("APPLE_ID"),
+      app_identifier: bundle_id,
+      app_name: APP_NAME,
+      language: PRIMARY_LANGUAGE,
+      sku: SKU,
+      app_version: build_setting("MARKETING_VERSION"),
+      skip_devcenter: true
+    )
+  end
+
+  desc "Set where the app is sold and its price, create the in-app purchases of the StoreKit file and upload their App Review screenshots"
+  lane :store_setup do |options|
+    Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from(hash: api_key)
+    StoreSetup.new(
+      client: Spaceship::ConnectAPI.client.tunes_request_client,
+      uploader: Spaceship::ConnectAPI::FileUploader,
+      storekit_path: STOREKIT,
+      review_screenshots: File.join(FASTLANE_DIR, "iap_review"),
+      excluded_territories: EXCLUDED_TERRITORIES,
+      app_price_usd: APP_PRICE_USD,
+      ui: UI,
+      dry_run: dry_run?(options)
+    ).run(app_id: app.id)
+  end
+
+  desc "Create or update the achievements and leaderboards of game_center/config.json, and enable Game Center on the version being edited"
+  lane :game_center do |options|
+    require File.expand_path("game_center", FASTLANE_DIR)
+    Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from(hash: api_key)
+    version = app.get_edit_app_store_version(platform: Spaceship::ConnectAPI::Platform::IOS)
+    GameCenterSync.new(
+      client: Spaceship::ConnectAPI.client.tunes_request_client,
+      uploader: Spaceship::ConnectAPI::FileUploader,
+      config_path: File.join(FASTLANE_DIR, "game_center", "config.json"),
+      ui: UI,
+      dry_run: dry_run?(options)
+    ).run(app_id: app.id, app_store_version_id: version&.id)
+  end
+
+  desc "Upload metadata, screenshots, age rating and review details (no binary, no submission)"
+  lane :store_assets do
+    # overwrite_screenshots deletes every screenshot set of each language first, also one uploaded on the website:
+    # fastlane/screenshots must hold every set.
+    upload_to_app_store(
+      api_key: api_key,
+      app_version: build_setting("MARKETING_VERSION"),
+      skip_binary_upload: true,
+      skip_screenshots: false,
+      skip_metadata: false,
+      overwrite_screenshots: true,
+      app_rating_config_path: File.join(FASTLANE_DIR, "rating_config.json"),
+      # Notes stay in metadata/review_information/notes.txt; deliver fills only the keys left out here.
+      app_review_information: {
+        first_name: asc_env("REVIEW_FIRST_NAME"),
+        last_name: asc_env("REVIEW_LAST_NAME"),
+        phone_number: asc_env("REVIEW_PHONE"),
+        email_address: asc_env("REVIEW_EMAIL")
+      },
+      submit_for_review: false,
+      force: true,
+      precheck_include_in_app_purchases: false,
+      run_precheck_before_submit: false
+    )
+  end
+
+  desc "Archive and upload a build to App Store Connect (TestFlight sees it too; no submission)"
+  lane :release do
+    ensure_committed
+
+    build = latest_testflight_build_number(api_key: api_key, initial_build_number: 0) + 1
+    UI.message("Build number → #{build}")
+
+    Dir.mktmpdir("release-") do |dir|
+      # Not gym: it opens project.pbxproj with the xcodeproj gem, and Xcode 27's project.xcproj is JSON. The build
+      # number is therefore set on the command line only, never written back to the project.
+      archive = File.join(dir, "#{SCHEME}.xcarchive")
+      sh("xcodebuild", "clean", "archive",
+         "-project", PROJECT, "-scheme", SCHEME, "-configuration", "Release",
+         "-destination", "generic/platform=iOS", "-archivePath", archive,
+         "CURRENT_PROJECT_VERSION=#{build}", *provisioning_args)
+
+      export_options = File.join(dir, "ExportOptions.plist")
+      File.write(export_options, {
+        "method" => "app-store-connect",
+        "destination" => "export",
+        "signingStyle" => "automatic",
+        "teamID" => build_setting("DEVELOPMENT_TEAM"),
+        "uploadSymbols" => true
+      }.to_plist)
+      sh("xcodebuild", "-exportArchive", "-archivePath", archive, "-exportPath", dir,
+         "-exportOptionsPlist", export_options, *provisioning_args)
+
+      ipa = Dir[File.join(dir, "*.ipa")].first || UI.user_error!("exportArchive made no ipa")
+      upload_to_testflight(
+        api_key: api_key,
+        ipa: ipa,
+        skip_waiting_for_build_processing: true
+      )
+    end
+
+    UI.success("Uploaded #{build_setting('MARKETING_VERSION')} (#{build}), not submitted. Pick the build on the version page once processed.")
+  end
+end
+
+# An archive takes only committed code: half-done work in the working tree must not ship.
+def ensure_committed
+  dirty = sh("git", "-C", ROOT, "status", "--porcelain", "--untracked-files=no", log: false).strip
+  UI.user_error!("Uncommitted changes would be archived:\n#{dirty}") unless dirty.empty?
+end
+
+def dry_run?(options)
+  options[:dry_run] == true || options[:dry_run] == "true"
+end
+
+def asc_env(name)
+  value = ENV[name].to_s
+  UI.user_error!("#{name} is not set: copy asc.env.example of the app-store-release skill to #{ASC_ENV} and fill it in") if value.empty?
+  value
+end
+
+def app
+  bundle_id = CredentialsManager::AppfileConfig.try_fetch_value(:app_identifier)
+  Spaceship::ConnectAPI::App.find(bundle_id) || UI.user_error!("No #{bundle_id} in App Store Connect: run create_app")
+end
+
+def api_key
+  @api_key ||= app_store_connect_api_key(
+    key_id: asc_env("ASC_KEY_ID"),
+    issuer_id: asc_env("ASC_ISSUER_ID"),
+    key_filepath: File.expand_path(asc_env("ASC_KEY_PATH")),
+    in_house: false
+  )
+end
+
+def provisioning_args
+  ["-allowProvisioningUpdates",
+   "-authenticationKeyID", asc_env("ASC_KEY_ID"),
+   "-authenticationKeyIssuerID", asc_env("ASC_ISSUER_ID"),
+   "-authenticationKeyPath", File.expand_path(asc_env("ASC_KEY_PATH"))]
+end
+
+def build_setting(name)
+  @build_settings ||= sh("xcodebuild", "-project", PROJECT, "-scheme", SCHEME, "-configuration", "Release",
+                         "-showBuildSettings", log: false)
+  @build_settings[/^\s*#{name} = (.+)$/, 1] || UI.user_error!("No #{name} in the #{SCHEME} build settings")
+end
