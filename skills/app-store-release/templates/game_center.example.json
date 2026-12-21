@@ -1,0 +1,17 @@
+{
+  "referenceLocale": "en-US",
+  "achievements": [
+    { "id": "firstWin", "points": 10, "showBeforeEarned": true, "image": "achievements/firstWin.jpg",
+      "localizations": {
+        "en-US": { "name": "First Win", "beforeEarnedDescription": "Win your first round.", "afterEarnedDescription": "You won your first round!" } } }
+  ],
+  "leaderboards": [
+    { "id": "bestScore", "formatter": "INTEGER", "submissionType": "BEST_SCORE", "sortType": "DESC",
+      "localizations": {
+        "en-US": { "name": "Best Score", "formatterSuffix": " pts", "formatterSuffixSingular": " pt" } } },
+    { "id": "bestScoreWeekly", "formatter": "INTEGER", "submissionType": "BEST_SCORE", "sortType": "DESC",
+      "recurrence": { "startDate": "2026-01-04T16:00:00Z", "duration": "PT168H", "rule": "FREQ=DAILY;INTERVAL=7" },
+      "localizations": {
+        "en-US": { "name": "Best Score This Week", "formatterSuffix": " pts", "formatterSuffixSingular": " pt" } } }
+  ]
+}
