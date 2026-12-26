@@ -1,9 +1,9 @@
 # Agent Environment
 
-個人的跨裝置 agent engineering environment。這個 repository 以 Matt Pocock skills 作為 pinned upstream base，只保留真正不同的 local documentation / maintenance abilities 與少量 global overlay。
+個人的跨裝置 agent engineering environment。這個 repository 以 Matt Pocock skills 作為 pinned upstream base，只保留 upstream 沒有的 local skills 與少量 global overlay。
 
 - Matt Pocock skills = generic engineering workflow base
-- local skills = 獨立 Design Doc artifact / 手動 cleanup / 手動 HTML report
+- local skills = 獨立 Design Doc artifact / 手動 cleanup / 手動 HTML report / iOS app 首次上架
 - `instructions/common.md` = 輕量 workflow / Apple-platform overlay
 - `skills-manifest.json` = 決定哪些 upstream skills 會被安裝
 - Git submodule gitlink = upstream 版本唯一 pin
@@ -14,15 +14,16 @@ Matt upstream 採 MIT License；upstream 原始內容保持在 submodule，不�
 
 ~~~text
 Matt upstream
-├─ ask-matt
-├─ grilling / grill-with-docs / domain-modeling
-├─ research / diagnosing-bugs / codebase-design
+├─ ask-matt / setup-matt-pocock-skills
+├─ grilling / grill-me / grill-with-docs / domain-modeling
+├─ research / diagnosing-bugs
+├─ codebase-design / improve-codebase-architecture
 ├─ prototype / tdd / wayfinder
 ├─ to-spec / to-tickets
 ├─ implement / implement-spec / code-review
 ├─ triage / pr / wizard
 ├─ handoff / teach / wait-what / to-questionnaire
-└─ retro / writing-for-agents / ...
+└─ retro / writing-for-agents
 
 Our local skills
 ├─ design       # optional standalone post-spec/post-tickets Design Doc
@@ -50,7 +51,7 @@ Lightweight overlay
 $ask-matt
 ~~~
 
-工程主流程恢復 Matt upstream 的預設分工：
+工程主流程依 Matt upstream 的預設分工：
 
 ~~~text
 grill-with-docs / decisions
@@ -76,9 +77,9 @@ grill-with-docs / decisions
 
 `cleanup` 也僅在使用者明確呼叫 `$cleanup` 時執行：檢查 `.scratch` 工作單位後提出 dry-run 清單，每項刪除或搬移都要另外確認。
 
-`app-store-release` 由 agent 自行觸發：app 首次上架、還沒有 fastlane，或使用 fastlane 和 App Store Connect API 出問題時使用。之後的改版照各專案在首次上架時寫下的 `docs/release.md`。新專案從 `skills/app-store-release/templates/` 複製 fastlane 設定，API key 與審查聯絡人放在每台電腦一份、repo 之外的 `~/.appstoreconnect/asc.env`。能力表分辨哪些能用 API key 完成、哪些要 Apple ID 或網頁。範本改動後跑 `skills/app-store-release/tests/templates_test.rb`。支援與隱私權頁面的放法也在這裡。
+`app-store-release` 由 agent 自行觸發：app 首次上架、還沒有 fastlane，或使用 fastlane 和 App Store Connect API 出問題時使用。之後的改版照各專案在首次上架時寫下的 `docs/release.md`。新專案從 `skills/app-store-release/templates/` 複製 fastlane 設定，API key 與審查聯絡人放在每台電腦一份、repo 之外的 `~/.appstoreconnect/asc.env`。能力表分辨哪些能用 API key 完成、哪些要 Apple ID 或網頁。範本改動後跑 `skills/app-store-release/tests/templates_test.rb`；它需要 Ruby 與 `ASC_OPENAPI_SPEC`（指向 Apple 的 OpenAPI 規格檔），不在 `./agent-skills verify` 與 CI 的範圍內，跑法見該 skill 的 `SKILL.md`。支援與隱私權頁面的放法也在這裡。
 
-Repository current-state inspection 不再是獨立 skill；各 workflow 直接依需要讀 code/tests。Design Doc 沒有 maintenance mode：來源變動後用 `design` clean room 重新生成；小幅修正直接編輯文件。
+Repository current-state inspection 沒有獨立 skill；各 workflow 直接依需要讀 code/tests。Design Doc 沒有 maintenance mode：來源變動後用 `design` clean room 重新生成；小幅修正直接編輯文件。
 
 `prototype`、`tdd`、`wayfinder` 直接使用 upstream 版本；Apple/legacy/architecture-specific 差異由 `instructions/common.md` 補充，不維護 local fork。
 
@@ -99,7 +100,6 @@ Side paths:
 - coding-session retrospective → retro
 
 GitHub、GitLab、local files 可以依專案分別設定；不同 repository 的 tracker / credentials / workflow 不混用。
-
 
 ## Temp artifact overrides
 
@@ -144,7 +144,7 @@ upstream/mattpocock-skills/
 
 ## New device installation
 
-需要 Git、Python 3.10+，以及可存取本 private repository 的 GitHub HTTPS 認證。
+需要 Git、Python 3.10+，並且能連到 GitHub。
 
 ~~~sh
 git clone --recurse-submodules https://github.com/iceboxi/agent-skills.git ~/Documents/agent-skills
@@ -218,6 +218,22 @@ cd ~/Documents/agent-skills
 
 日常 update 不會檢查 Matt 最新版本、不變更 upstream pin，也不自動 Commit / Push。Matt 新版本由維護者另外評估，確認後再透過 Git 更新並發布 pin。
 
+## Upgrading the upstream pin
+
+`.github/workflows/check-matt-upstream.yml` 每週比對 pin 與 Matt `main`，有新版本時開一個 issue（已開的會更新），不會自動升級。評估後要升級時：
+
+~~~sh
+python3 update_upstream.py            # 只比對版本
+python3 update_upstream.py --update   # checkout 最新 main，並驗證 manifest 選用的 skills
+git add upstream/mattpocock-skills
+git commit
+./agent-skills install
+~~~
+
+`install` / `verify` 以 HEAD 記錄的 pin 為準，所以要先 commit 再執行。新增或移除的 upstream skill 另外改 `skills-manifest.json`。
+
+`.github/workflows/installer-tests.yml` 在 push 到 `main` 與相關檔案的 PR 上執行 installer tests。
+
 ## Health check
 
 環境看起來不對時：
@@ -234,8 +250,6 @@ cd ~/Documents/agent-skills
 python3 -m unittest discover -s tests -v
 python3 install.py --dry-run
 python3 install.py --verify
-python3 update_upstream.py
-python3 update_upstream.py --update
 ~~~
 
 ## Adding or removing upstream skills
@@ -264,6 +278,8 @@ python3 update_upstream.py --update
 ./agent-skills install --adopt-instructions --dry-run
 ./agent-skills install --adopt-instructions
 ~~~
+
+採用前的原檔會備份到 `~/.local/share/agent-skills/backups/`。
 
 ## Local skill contract
 
@@ -300,7 +316,7 @@ Matt 的 `setup-matt-pocock-skills` 也會被安裝。它目前支援 GitHub、G
 Upstream generic engineering discipline
     → mattpocock/skills submodule
 
-Our local skills (Design Doc / cleanup / report)
+Our local skills (design / cleanup / report / app-store-release)
     → skills/
 
 Our lightweight behavioral differences

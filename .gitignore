@@ -1,3 +1,65 @@
+# Python
 __pycache__/
 *.py[cod]
+.venv/
+venv/
+/build/
+/dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Ruby / fastlane
+.bundle/
+/vendor/bundle/
+**/fastlane/report.xml
+**/fastlane/Preview.html
+**/fastlane/test_output/
+
+# Swift / Xcode
+.build/
+DerivedData/
+xcuserdata/
+*.xcresult
+*.ipa
+*.dSYM/
+*.dSYM.zip
+
+# Secrets and signing
+.env
+.env.*
+!.env.example
+asc.env
+*.p8
+*.p12
+*.pem
+*.key
+*.cer
+*.mobileprovision
+
+# Agent tools, per-machine
+.claude/settings.local.json
+.claude/worktrees/
+CLAUDE.local.md
+
+# Working artifacts (specs, handoffs, reports)
+.scratch/
+
+# Editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# macOS
 .DS_Store
+._*
+
+# Logs and temporary files
+*.log
+*.tmp
