@@ -857,6 +857,36 @@ class InstallerTests(unittest.TestCase):
             text = (root / name / "SKILL.md").read_text()
             self.assertRegex(text, r"(?m)^disable-model-invocation:\s*true\s*$", name)
 
+    def test_tree_signature_ignores_regular_ds_store_but_rejects_symlinked_ds_store(self):
+        existing = self.home / ".claude/skills/alpha"
+        shutil.copytree(self.skills / "alpha", existing)
+        (existing / ".DS_Store").write_bytes(b"\0\1")
+        actions = self.actions(adopt=True)
+        alpha_claude = next(a for a in actions if a.destination == existing)
+        self.assertEqual(alpha_claude.kind, "adopt")
+
+        (existing / ".DS_Store").unlink()
+        outside = self.root / "outside-ds-store"
+        outside.write_bytes(b"\0")
+        (existing / ".DS_Store").symlink_to(outside)
+        with self.assertRaisesRegex(install.InstallError, "Nested symlinks are not supported"):
+            install.tree_signature(existing)
+
+    def test_reference_validation_skips_code_blocks_and_inline_code_only(self):
+        skill = self.skills / "alpha/SKILL.md"
+        base_text = skill.read_text()
+        skill.write_text(
+            base_text
+            + "\n```markdown\n[Example](missing-in-fence.md)\n```\n"
+            + "\n~~~md\n[Example](missing-in-tilde-fence.md)\n~~~\n"
+            + "\nInline `[Example](missing-inline.md)` and a lone ` backtick.\n"
+        )
+        self.assertEqual([s.name for s in install.validate_skills(self.skills)], ["alpha", "beta"])
+
+        skill.write_text(skill.read_text() + "\nReal [Broken](missing-real.md) link.\n")
+        with self.assertRaisesRegex(install.InstallError, "Broken or external local reference"):
+            install.validate_skills(self.skills)
+
 
 if __name__ == "__main__":
     unittest.main()

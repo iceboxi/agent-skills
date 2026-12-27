@@ -52,7 +52,7 @@ class StoreSetup
 
     storekit = JSON.parse(File.read(@storekit_path))
     subscriptions = Array(storekit["subscriptionGroups"]) + Array(storekit["nonRenewableSubscriptions"])
-    @ui.user_error!("#{@storekit_path} has subscriptions: set them up on the website") unless subscriptions.empty?
+    @ui.user_error!("#{@storekit_path} has subscriptions: StoreSetup only syncs one-time in-app purchases") unless subscriptions.empty?
     storekit.fetch("products")
   end
 

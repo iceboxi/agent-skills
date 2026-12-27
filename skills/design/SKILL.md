@@ -14,7 +14,7 @@ disable-model-invocation: true
 - **Ticket-free**：來源 tickets 只供內部彙整。文件不出現 ticket ID、標題、狀態、tracker URL 或 ticket-to-phase mapping；詳細工作彙整成工程 phase。
 - **Source-faithful**：每張圖的箭頭、每個 contract、phase、estimate 都要能回到來源。依來源性質處理：
   - 可直接整理：同一決策的不同描述、資訊重排、示意圖、用既有數字彙總 phase effort。
-  - 標 `UNRESOLVED`：來源缺 protocol signature、state owner、exception handling、runtime ordering、migration gate、estimate，或答案互相衝突。
+  - 標 `UNRESOLVED`：來源缺介面職責或契約邊界、state owner、exception handling、runtime ordering、migration gate，或答案互相衝突（僅缺精確語法 signature 時依 §5 標 `ILLUSTRATIVE`；未做工時估算依 §6 處理）。
   - 交還上游：需要新決策時，回到 requirement / spec / planning flow 確定後再重新生成文件。
 - **Snapshot**：只寫來源目前的最終狀態，每項決策寫選定方案與 why；why 可以寫是哪個現況限制讓既有或顯而易見的做法行不通。已解決的衝突只寫結果。被否決的選項與討論過程屬於 ADR，版本號、修訂紀錄與前版差異屬於版控。
 - **Explanation, not authority**：Design Doc 是實作前的說明快照，不是 API blueprint 或 acceptance gate；實作依 spec 與已確認的決策。實作發現差異時，先更新 spec 或決策，再視報告需要重新生成；一般 helper / private API 變動不需要回頭更新文件。
@@ -33,12 +33,12 @@ disable-model-invocation: true
 這一步是選 input，不是新的 requirements interview：
 
 1. **使用者指定來源**（plan directory、spec / tickets path、計畫名稱）：定位那組來源，核對 spec、工作拆分與決策屬於同一計畫；來源明確且足夠就直接製作。
-2. **未指定來源**：依目前 repository 既有的 tracker / layout convention 尋找；使用者提到 `.scratch` 或沒有更明確 convention 時，掃描目前 repository 的 `.scratch/` 中可辨識的 spec + work items。搜尋範圍限於目前 repository。既有 `design.md` 不是來源，掃描時不開啟（見第 7 點）。
+2. **未指定來源**：先依專案 `docs/agents/issue-tracker.md` 或既有 convention 查找目前 repository 的 spec 與關聯 tickets（例如 remote tracker issues，或 `.scratch/` 內的本地計畫）；未設定 tracker 時掃描 `.scratch/`。搜尋範圍限於目前 repository。既有 `design.md` 不是來源，掃描時不開啟（見第 7 點）。
 3. **只有一份完整候選**：回覆時簡述選定的 plan root、spec 與 work-items 來源，接著直接產出。
 4. **多份候選，或同一計畫有多個版本**：列出每份的計畫名稱 / 路徑、spec 路徑、work-items 位置、用途與完整性，簡述可證實的版本差異，然後**等使用者選擇**。檔案時間、名稱或目錄排序不足以判定哪份是現行版本。
 5. **找不到完整來源**：指出已找到的內容與欠缺的 spec、work items 或關聯證據。不同計畫的 spec 與 tickets 不能拼成一組；只有能確認唯一計畫但部分缺漏時，才依 §1 的 `UNRESOLVED` 規則整理。
-6. **輸出位置**：使用者指定的路徑；否則沿用專案既有 Design Doc convention；都沒有時寫到選定計畫根目錄的 `design.md`（例如 `.scratch/<plan>/design.md`）。
-7. **既有 `design.md`：clean room 重新生成**。舊檔內容一律不進 context：不開啟、不比對、不沿用。使用者沒有明確要求重新生成時，先問是否移走舊檔重來。確認後用 shell `mv` 把舊檔移到 repository 外（例如 `${TMPDIR:-/tmp}`），回報移到的路徑，再寫新檔。不用 `rm`：計畫目錄常不在版控內（例如 `.scratch/`），刪除後沒有副本，新檔寫到一半中斷也無法還原。不留在計畫目錄：之後搜尋計畫目錄時，舊內容會進 context。不用需要先讀取舊檔的覆寫工具，因為讀取會把舊內容帶進 context。
+6. **輸出位置**：使用者指定的路徑；否則沿用專案既有 Design Doc convention；都沒有時，本地計畫寫到該計畫根目錄的 `design.md`（如 `.scratch/<plan>/design.md`），remote tracker 計畫寫到 `.scratch/<plan-slug>/design.md`。
+7. **既有 `design.md`：clean room 重新生成**。舊檔一律不讀取、不比對、不沿用。若使用者未明確要求重新生成，先確認是否移走舊檔重來；確認後用 shell `mv` 移至 `${TMPDIR:-/tmp}` 備份並回報路徑，再直接寫新檔（保留未版控副本，且避免目錄搜尋或需先讀後寫的工具將舊內容帶進 context）。
 
 來源清單、候選比較與選擇問題只出現在對話中，不寫進文件。
 
@@ -73,7 +73,7 @@ Source priority：明確已確認的使用者決策與目前有效的 spec / ADR
 5. **Design Realization & Interfaces**：內部 collaborators、protocol / function relationship views、interface contracts、代表性 code sketches 與 placement。
 6. **Runtime Behavior**：主要 sequence / state views，含適用的 async ordering、lifecycle、error / retry / cancellation semantics；重構時展示 before / after。
 7. **Migration & Implementation Phases**：Current → Target mapping、transitional architecture / gates（適用時），以工程 phase 呈現。
-8. **Estimates & Risks**：phase effort 與總計、assumptions、high risks、re-estimation / stop conditions。
+8. **Estimates & Risks**：phase effort 與總計（來源有估算時）、assumptions、high risks、re-estimation / stop conditions。
 9. **Verification & Acceptance**：existing vs planned 的 unit / integration / device verification、behavior invariants、observable acceptance criteria。
 
 ## 5. Diagrams and interfaces
@@ -98,7 +98,7 @@ Source priority：明確已確認的使用者決策與目前有效的 spec / ADR
 
 **Migration**：只寫來源支持的 transition strategy（coexistence、state transfer、expand-contract、bridge retirement、stop criteria）。以保留行為為目標時，寫出 current behavior invariant 與觀察方式。會改變 target、主要 contract、migration 或重大 estimate 的 feasibility unknown，標成 `UNRESOLVED` 或已規劃的 validation gate。小型功能不加 rollout、ROI、governance 章節。
 
-**Estimates**：使用來源已確認的數字、單位、範圍與前提，彙總時不加 buffer、不造精確數字。分開寫 engineering effort（人時 / 人日）與 calendar duration。估算涵蓋來源已納入的實作、整合、review、回歸測試與 device / runtime verification。缺數字時寫出缺口與影響。高風險、外部依賴與 re-estimation conditions 寫具體。
+**Estimates**：來源有工時估算時，使用已確認的數字、單位、範圍與前提（涵蓋來源納入的實作、整合、review、回歸測試與 device / runtime verification），分開寫 engineering effort（人時 / 人日）與 calendar duration，彙總時不加 buffer、不造精確數字；部分範圍缺數字或前後矛盾時標 `UNRESOLVED` 與影響。來源全程未估工時（例如僅以 vertical-slice tickets 規劃）時，直接註明未納入工時估算，不視為缺漏。高風險、外部依賴與 re-estimation / stop conditions 寫具體。
 
 **Verification**：分開列 existing tests / fixtures、characterization baseline、planned unit / integration tests、manual / device / hardware verification、prototype evidence（verified / planned）。Behavior-preserving refactor 寫齊 observable baseline、target invariant、verification method 與 stop condition。
 
@@ -114,14 +114,14 @@ Source priority：明確已確認的使用者決策與目前有效的 spec / ADR
 
 ## 8. Completion audit
 
-- [ ] 來源屬於同一計畫；多候選或多版本已交使用者選擇；既有 `design.md` 經確認後移到 repository 外並回報路徑，內容未被讀取。
+- [ ] 引用的 spec、tickets 與決策皆屬同一計畫，沒有混入其他計畫或舊版草稿。
 - [ ] 不讀其他文件也能理解 Why、Current、Target、重要 interface、runtime、phase、工時與驗證；沒有 ticket / tracker metadata。
 - [ ] 只有最終狀態：沒有被否決的選項清單、討論過程、版本號、修訂紀錄或前版差異。
 - [ ] Current facts 有 repository evidence；Target 與 planned validation 沒有寫成已完成。
 - [ ] 每個箭頭、contract、phase、estimate 都能回到來源；缺漏與衝突已具體標成 `UNRESOLVED`。
 - [ ] 重大 state / workflow / policy owner 與 protocol 的 consumer、implementer、placement 都畫在圖上，不只出現在表格；適用的 runtime before / after 與 migration transition 也有圖。
 - [ ] Code sketch、圖與 prose 使用同一組名稱；sketch 沒有新增未決的 public API、owner、ordering 或 error semantic。
-- [ ] Phase 與 effort 忠實濃縮既有規劃，沒有新依賴或虛構工時；estimate 有單位。
+- [ ] Phase 忠實濃縮既有規劃且無新造依賴；有工時估算時保留原數字與單位，無估算時已如實註明、未虛構工時。
 - [ ] Verification 標明 existing / planned 與 unit / integration / device 層次。
 - [ ] 關鍵行為有明確主詞、觸發條件與可觀察結果；精簡後仍保留 error / ordering / migration / verification 限制。
 - [ ] Mermaid 已檢查 syntax、標籤、edge 方向與 legend；沒有實際 render 過就不宣稱 render verified。
