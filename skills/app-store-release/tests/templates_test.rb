@@ -213,7 +213,7 @@ class StoreSetupTest < Minitest::Test
     Dir.mktmpdir do |dir|
       path = storekit(dir, "subscriptionGroups" => [{ "name" => "Pro" }])
       error = assert_raises(RuntimeError) { store_setup(FakeClient.new(lists: {}), dir, storekit_path: path) }
-      assert_match(/subscriptions/, error.message)
+      assert_match(/subscriptions.*one-time in-app purchases/, error.message)
     end
   end
 end

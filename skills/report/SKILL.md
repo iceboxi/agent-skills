@@ -1,6 +1,6 @@
 ---
 name: report
-description: On explicit user request after a discussion, turn its results into an HTML report page built from a template, covering only what the request asks for.
+description: Turn a discussion's results into a self-contained HTML report from a bundled template, covering only what the request asks for.
 disable-model-invocation: true
 ---
 
@@ -10,7 +10,7 @@ disable-model-invocation: true
 
 ## 1. 選範本
 
-`/report` 後面的文字是這次的要求。沒有附內容要求時，先依剛才的討論列出大綱，請使用者確認；確認後的大綱就是這次的要求。
+呼叫本 skill 時附帶的文字是這次的要求。沒有附內容要求時，先依剛才的討論列出大綱，請使用者確認；確認後的大綱就是這次的要求。
 
 範本放在本 skill 目錄的 `templates/`，不是目前 repo 的。要求裡點名其中一個（檔名去掉 `.html`），或給了 HTML 檔的路徑，就用那個；沒有就用 [templates/slides.html](templates/slides.html)。範本原檔保持不變。
 
@@ -28,7 +28,7 @@ disable-model-invocation: true
 
 - 沿用範本的配色、字型與元件；放不進現有版型時，用範本既有的元件組合。
 - 範本有幾種檢視模式就保留幾種，每種模式都有完整內容。
-- 有 repo 時放在 `<repo>/.scratch/artifacts/report/`，沒有 repo 時問使用者放哪；檔名用報告標題。把範本複製到這裡再改。
+- 有 repo 時放在 `<repo>/.scratch/artifacts/report/`，沒有 repo 時問使用者放哪；檔名用主題的 kebab-case slug（`<slug>.html`，不含空白與斜線，避免 `#overview` / `#report` CLI 截圖解析失敗）。把範本複製到這裡再改。
 
 ## 4. 驗證
 

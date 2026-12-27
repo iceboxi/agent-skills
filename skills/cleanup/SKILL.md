@@ -11,7 +11,7 @@ A manual maintenance pass over `.scratch/` that ends at a dry-run report. `$clea
 ## 1. Scope
 
 - Work only within the current repository's `.scratch/`, or a narrower user-given path inside it. Resolve real paths and symlinks, and stay inside that scope.
-- Take the configured tracker from the project's `docs/agents/issue-tracker.md` when present; without it, the tracker is unknown (Git remotes and `.scratch/` layout do not settle it). Inspect GitHub/GitLab or local tracker state with existing tracker operations, assuming no Matt-specific internal APIs, filenames, skill names or ticket schemas.
+- Read the configured tracker from `docs/agents/issue-tracker.md` when present. If that file is absent, ask the user which tracker this repository uses (or whether to judge solely from repository code and local `.scratch/` records) rather than guessing from Git remotes or `.scratch/` layout. Inspect live tracker state with existing tracker operations, assuming no Matt-specific internal APIs, filenames, skill names or ticket schemas.
 - Read project instructions, current Spec/Map/Tickets/Design, code/tests and dependency references as needed.
 - Out of scope: Wiki, branches/worktrees, OS temp, `.gitignore`, upstream skills, and edits to Specs or other working documents.
 
@@ -30,7 +30,7 @@ Remote-backed work: read the relevant issues/PRs/MRs for status and dependencies
 
 Decide value before location. For each artifact or meaningful group:
 
-1. Name a **specific future consumer or obligation**: an open investigation, rollback or reproducibility need, crash symbolication, audit/regulatory/contractual retention, or a durable decision or constraint not already captured in code, tests, ADRs or maintained docs. "Might be useful someday" does not count.
+1. Name a **specific future consumer**: an open investigation, rollback or reproducibility need, crash symbolication, or a durable decision or constraint not already captured in code, tests, ADRs or maintained docs. "Might be useful someday" does not count.
 2. Check whether **trusted sources already cover it** (Git history, tests, ADRs, issue/PR outcome summaries, Xcode archives, distribution records, established backups). Keep only the smallest missing subset.
 3. Apply **proportionality**: keep it only if it materially helps a likely future task, enough to justify storage, disclosure and upkeep. Uniqueness, irreproducibility, size, a convenient destination, and earlier retention labels (`RETAINED.md`, a prepared ZIP, an approved destination) are evidence to re-check against current issues, code, tests and release state, never a reason on their own.
 
@@ -56,13 +56,11 @@ Each PRESERVE ELSEWHERE proposal states:
 - **Local dependency**: named active work that still needs the local copy, or `none`.
 - **Exit condition**: once preservation is verified and dependencies resolve, the local source becomes a DELETE CANDIDATE.
 
-Re-run the §3 value check before proposing a transfer. When no concrete need survives, withdraw the proposal and recommend deletion instead. While information awaits promotion, local deletion stays blocked until the approved save is verified.
+While information awaits promotion, local deletion stays blocked until the approved save is verified.
 
 ## 5. Finder metadata
 
-Untracked, ignored files named exactly `.DS_Store` are not work artifacts: Finder rewrites them at will. Leave them out of hashing, classification, deletion proposals, counts and blockers; at most note how many were excluded. Every other hidden or tool file gets normal treatment.
-
-If the user explicitly wants specific `.DS_Store` files deleted, list their exact paths for normal approval. At execution, confirm each is still an untracked, ignored, regular (non-symlink) file in scope. Content or hash changes alone need no reapproval for these files; path, type, scope, tracking or authorization changes do.
+Untracked, ignored regular files named `.DS_Store` are not work artifacts: Finder rewrites them at will. Leave them out of classification, deletion proposals, counts and blockers (at most note how many were ignored), unless the user explicitly asks to delete them or they sit inside an approved directory being removed. Every other hidden or tool file gets normal treatment.
 
 ## 6. Dry-run, approval and execution
 
@@ -70,6 +68,6 @@ If the user explicitly wants specific `.DS_Store` files deleted, list their exac
 2. Report each item's exact path, work-unit status, disposition, rationale, evidence, dependencies and tracked/ignored/untracked state, plus the §4 fields for preservation proposals. Propose a whole completed work unit only when every file in it was checked.
 3. **Stop at the dry-run.** Ask for separate explicit approval of (a) each upload, issue/comment change or maintained-document write, with exact targets and content, and (b) the exact local paths to delete. Approval of one operation is not approval of another, and wildcard-expanded or newly created paths are not approved. One invocation may move through these checkpoints, never autonomously.
 4. Perform an approved transfer, then verify its existence and integrity before proposing removal of the originals. Without the tooling or permission, report the exact manual step, leave the files intact, and promise no later background cleanup.
-5. Before deleting, recheck paths, contents, tracker completion, active dependencies, working-tree changes and preservation blockers. If anything material changed, stop and issue a revised plan; the §5 `.DS_Store` hash rule is the only exception.
-6. Delete only approved files inside scope, one path at a time rather than an unchecked recursive wipe. A tracked file with pending modifications needs that loss disclosed and approved.
-7. Verify what remains and report deleted, retained, skipped and failed items. Leave the `.scratch/` root in place. With no safe candidates, report that and change nothing.
+5. Before deleting, confirm the approved paths are still inside scope, have no new working-tree modifications, and are not blocked by an unverified §4 transfer. If any of those changed, stop and revise the plan.
+6. Delete only the approved paths inside scope (a tracked file with pending modifications needs that loss disclosed and approved), and remove subdirectories emptied by the approved deletions while leaving the `.scratch/` root in place. Do not run an unchecked wipe over uninspected directories.
+7. Verify what remains and report deleted, retained, skipped and failed items. With no safe candidates, report that and change nothing.

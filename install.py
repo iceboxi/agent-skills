@@ -116,6 +116,8 @@ def tree_signature(root: Path) -> dict[str, tuple[str, str]]:
         name = entry.relative_to(root).as_posix()
         if entry.is_symlink():
             raise InstallError(f"Nested symlinks are not supported: {entry}")
+        if entry.name == ".DS_Store" and entry.is_file():
+            continue
         if entry.is_dir():
             signature[name] = ("directory", "")
         elif entry.is_file():
@@ -123,6 +125,29 @@ def tree_signature(root: Path) -> dict[str, tuple[str, str]]:
         else:
             raise InstallError(f"Unsupported entry: {entry}")
     return signature
+
+
+_INLINE_CODE_OR_LINK = re.compile(r"(`+)(?!`)(?:(?!\1)[^\n])+\1(?!`)|\[[^\]]*\]\(([^\s)]+)\)")
+
+
+def _markdown_links(text: str) -> list[str]:
+    visible_lines = []
+    fence_char = ""
+    fence_len = 0
+    for line in text.splitlines():
+        if fence_char:
+            if re.match(rf"^[ \t]*{re.escape(fence_char)}{{{fence_len},}}[ \t]*$", line):
+                fence_char = ""
+                fence_len = 0
+            continue
+        fence_open = re.match(r"^[ \t]*(`{3,}|~{3,})(.*)$", line)
+        if fence_open and (fence_open.group(1)[0] != "`" or "`" not in fence_open.group(2)):
+            fence_char = fence_open.group(1)[0]
+            fence_len = len(fence_open.group(1))
+            continue
+        visible_lines.append(line)
+    # Match inline code per line so a lone unclosed backtick cannot swallow later links.
+    return [href for _, href in _INLINE_CODE_OR_LINK.findall("\n".join(visible_lines)) if href]
 
 
 def _validate_skill(
@@ -178,7 +203,7 @@ def _validate_skill(
     if validate_references:
         root = reference_root.resolve()
         for document in sorted(skill.rglob("*.md")):
-            for href in re.findall(r"\[[^\]]*\]\(([^\s)]+)\)", document.read_text(encoding="utf-8")):
+            for href in _markdown_links(document.read_text(encoding="utf-8")):
                 if href.startswith("#") or re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:", href):
                     continue
                 target = (document.parent / href.split("#", 1)[0]).resolve()

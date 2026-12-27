@@ -1,6 +1,6 @@
 ---
 name: app-store-release
-description: First App Store release of the user's iOS apps: set up fastlane from templates and help use it. Use when an app has no fastlane yet or is released for the first time, or when a fastlane or App Store Connect API task fails or seems impossible (what the API key, the Apple ID or only the website can do).
+description: First App Store release of the user's iOS apps: set up fastlane from templates and ship to ready-for-submission. Use when an iOS app is released for the first time (no fastlane yet), or when a fastlane or App Store Connect API task fails or seems impossible (what the API key, the Apple ID or only the website can do).
 ---
 
 # App Store 上架
@@ -24,7 +24,7 @@ scheme、bundle ID、team、版本號、`.storekit`、IAP、語系、有沒有�
 1. 把 `templates/fastlane/` 複製成專案的 `fastlane/`，填 `Fastfile` 開頭的常數和 `Appfile` 的 bundle ID（`xcodebuild -list`、`-showBuildSettings`）。有 IAP 才填 `STOREKIT`。
 2. 專案的 `.gitignore` 加上 `fastlane/.env`、`fastlane/report.xml`、`fastlane/Preview.html`、`fastlane/README.md`。
 3. `rating_config.json` 每一項都依 app 內容回答，範本裡的值只是格式。
-4. 文案放在 `fastlane/metadata/`：每個語系的 `name`、`subtitle`、`keywords`、`description`、`promotional_text`、`support_url`、`privacy_url`、`marketing_url`（見「支援與隱私權頁面」），加上 `copyright.txt`、`primary_category.txt`、`review_information/notes.txt`。字數上限用程式算字元數。
+4. 文案放在 `fastlane/metadata/`：每個語系的 `name`、`subtitle`、`keywords`、`description`、`promotional_text`、`support_url`、`privacy_url`、`marketing_url`（見「支援與隱私權頁面」），加上 `copyright.txt`（固定用 `© <上架年份> CHEN PING CHANG`，從範本更新年份即可，不要改成 `iceboxi`）、`primary_category.txt`、`review_information/notes.txt`。字數上限用程式算字元數。
 5. 用 Game Center 的 app：照 `templates/game_center.example.json` 寫 `fastlane/game_center/config.json`，成就圖 1024×1024 放在同一層的 `achievements/`。
 
 完成條件：`fastlane lanes` 列出 `create_app`、`store_setup`、`game_center`、`store_assets`、`release`。常數沒填完的話，跑任何 lane 都會停在 `Fill in`。
@@ -61,19 +61,12 @@ scheme、bundle ID、team、版本號、`.storekit`、IAP、語系、有沒有�
 | 付費 App 協議、稅務、銀行 | **網頁** |
 | 送審 | 由使用者在網頁上選 build 並送審；第一次上架的 IAP 要在版本頁的「App 內購買項目」勾選，跟 App 一起送審。lane 都設 `submit_for_review: false` |
 
-## 改範本的 API 呼叫
-
-範本只新增缺的，不刪除、不改價：product ID、成就和排行榜 ID 建立後不能改也不能重用，改價由使用者決定。要判斷「設定過了沒」，就去讀資源本身：
-
-- 以 app 為 key 的資源不能看 relationship：新 app 的 `appPriceSchedule` 也會回一個 id（就是 app 的 id），`appAvailabilityV2` 回 404。要讀 `manualPrices`、`availableTerritories` 這類內容，`NOT_FOUND` 代表還沒設定（`store_setup.rb` 的 `holds_data?`）。
-- 獨立資源的 to-one 關聯，沒設定時回 200 `data: null`（2026-12-21 對沒有 Game Center 的 app 實測 `gameCenterDetail`、`gameCenterAppVersion`）。`game_center.rb` 的 `related_id` 把 404 `NOT_FOUND` 也當成沒設定。
-
-改完跑 `ASC_OPENAPI_SPEC=<解壓出的 openapi.oas.json> ruby tests/templates_test.rb`（用 mise 的 Ruby）。它用假的 client 模擬新 app、已設定好的 app 和 dry run，並把新 app 的 POST／PATCH 交給 `scripts/check-asc-payloads.py` 對照規格。過了之後，再對真的 app 跑 `dry_run:true`。已上架的 app 每個讀取都回 200，dry run 也會跳過新建資源的後續步驟，所以這兩種都測不出新 app 的情況。
+需要修改本 skill 的 fastlane 範本時，先讀 [template-maintenance.md](template-maintenance.md)。
 
 ## 認證與執行
 
 - API key、`produce` 用的 Apple ID 和審查聯絡人放在 `~/.appstoreconnect/asc.env`：每台電腦一份，在所有 repo 之外，`.p8` 放在旁邊的 `private_keys/`。Fastfile 用 `Dotenv.load` 讀它，這個 load 不覆蓋已有的值，所以 shell、CI 或專案的 `fastlane/.env` 設定的值優先；某個專案要用別的 key，就放在它的 `fastlane/.env`。不要讀或印出裡面的值，也不要自己去找 `.p8` 檔。
-- 用 mise 的 fastlane：`~/.local/share/mise/installs/ruby/3.4.7/bin/fastlane`，版本至少 2.241.1（Duo 截圖）。`bundle exec fastlane` 會因為 `multi_json` 失敗。自己跑 Ruby 時加 `env -u BUNDLE_GEMFILE -u BUNDLE_BIN_PATH -u RUBYOPT`。
+- 用 mise 的 fastlane：`mise x ruby -- fastlane`（或 `~/.local/share/mise/shims/fastlane`），版本至少 2.241.1（Duo 截圖）。`bundle exec fastlane` 會因為 `multi_json` 失敗。自己跑 Ruby 時加 `env -u BUNDLE_GEMFILE -u BUNDLE_BIN_PATH -u RUBYOPT mise x ruby -- ruby ...`。
 - 直接呼叫 API 時用 spaceship 的 client（`Spaceship::ConnectAPI.client.tunes_request_client`）。用 Ruby `Net::HTTP` 遇過 `certificate verify failed (unable to get certificate CRL)`，那時改用 curl（加 `-g`，因為 URL 有方括號）。
 
 ## 陷阱
@@ -99,10 +92,10 @@ scheme、bundle ID、team、版本號、`.storekit`、IAP、語系、有沒有�
 
 ## 支援與隱私權頁面
 
-放在 `~/Documents/Workspace/iceboxi-studio.github.io`（GitHub Pages，push 到 `main` 約一分鐘後上線）。
+放在 `~/Documents/Workspace/iceboxi-studio.github.io`（GitHub Pages，push 到 `main` 約一分鐘後上線；這台電腦若還沒有該目錄，先請使用者確認位置或 clone）。
 
 - 每個 app 一頁 `<slug>.html`，含 `#support` 和 `#privacy` 兩段，每段放 `zh-Hant`、`en`（有日文版的 app 再加 `ja`）的語言區塊，照現有 app 頁面的結構寫。
 - `index.html` 的產品列表加一張卡片，最新的放最前面；圖示放 `assets/<slug>-icon.jpg`（256×256）。
 - 聯絡信箱用 `iceboxi.dev+<app>@gmail.com`。
 - 上架資料裡的網址：`privacy_url` 用 `…/<slug>.html#privacy`，`support_url` 用 `#support`，`marketing_url` 用頁面本身。
-- 隱私權政策裡的每一句都要對照程式碼確認（例如有沒有網路呼叫、語音是不是在裝置上辨識）。
+- 隱私權政策裡的每一句都要對照程式碼確認（例如有沒有網路呼叫、語音是不是在裝置上辨識）；commit 與 push 到 `main` 之前，先讓使用者確認頁面文案與聯絡資訊。
